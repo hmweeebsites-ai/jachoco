@@ -16,7 +16,8 @@ export type SiteSettings = {
   story: { active: boolean; title_en: string; title_ar: string; text_en: string; text_ar: string; image_url: string | null };
   promo: { active: boolean; title_en: string; title_ar: string; text_en: string; text_ar: string; image_url: string | null };
   contact: { phone: string; whatsapp: string; email: string; instagram: string; tiktok: string };
-  payment: { cod: boolean; bank_transfer: boolean; bank_details_en: string; bank_details_ar: string };
+  /** Bank transfer is the only way to pay. Empty bank details show placeholders until the owner fills them in. */
+  payment: { instructions_en: string; instructions_ar: string; bank_details_en: string; bank_details_ar: string };
   invoice: { note_en: string; note_ar: string };
 };
 
@@ -47,10 +48,16 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     phone: "",
     whatsapp: "+971564117004",
     email: "",
-    instagram: "https://www.instagram.com/reel/Dg7meM-NHkz/?avpt=bnh2ZGlzdjNwN2Vh",
-    tiktok: "https://vt.tiktok.com/ZSGn64ykg/",
+    instagram: "https://www.instagram.com/ja.chocolicious/",
+    tiktok: "https://www.tiktok.com/@ja.chocolicious/",
   },
-  payment: { cod: false, bank_transfer: false, bank_details_en: "", bank_details_ar: "" },
+  payment: {
+    instructions_en:
+      "Payment is by bank transfer. After placing your order, transfer the order total to the account below and send us the transfer receipt with your order number.",
+    instructions_ar: "الدفع عن طريق التحويل البنكي. بعد إرسال طلبكم، حوّلوا إجمالي الطلب إلى الحساب أدناه وأرسلوا لنا إيصال التحويل مع رقم الطلب.",
+    bank_details_en: "",
+    bank_details_ar: "",
+  },
   invoice: { note_en: "Thank you for choosing JA Chocolicious.", note_ar: "شكرًا لاختياركم JA Chocolicious." },
 };
 
@@ -75,6 +82,21 @@ function merge<T>(base: T, over: unknown): T {
 /** Fills anything the admin has not set yet with the built-in brand defaults. */
 export function resolveSettings(data: unknown): SiteSettings {
   return merge(DEFAULT_SETTINGS, data);
+}
+
+export const ESTABLISHED_YEAR = 2022;
+
+const BANK_PLACEHOLDER = {
+  en: "Bank name: to be added\nAccount name: to be added\nIBAN: to be added",
+  ar: "اسم البنك: يُضاف لاحقًا\nاسم الحساب: يُضاف لاحقًا\nرقم الآيبان (IBAN): يُضاف لاحقًا",
+};
+
+/** What a customer reads about paying by bank transfer. Never invents bank details: empty ones give placeholders. */
+export function bankTransferText(payment: SiteSettings["payment"], lang: "en" | "ar"): { instructions: string; details: string } {
+  const first = (a: string, b: string) => a.trim() || b.trim();
+  const instructions = lang === "ar" ? first(payment.instructions_ar, payment.instructions_en) : first(payment.instructions_en, payment.instructions_ar);
+  const details = lang === "ar" ? first(payment.bank_details_ar, payment.bank_details_en) : first(payment.bank_details_en, payment.bank_details_ar);
+  return { instructions, details: details || BANK_PLACEHOLDER[lang] };
 }
 
 /** The chat link for a WhatsApp number, or null when the number is missing or not a phone number. */

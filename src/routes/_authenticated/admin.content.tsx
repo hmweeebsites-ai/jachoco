@@ -95,13 +95,10 @@ function Content() {
           <SaveButton />
         </Panel>
 
-        <Panel title={tr("How customers pay", "طريقة دفع العملاء")} hint={tr("Online card payment is not connected yet. Until it is, choose what customers see at checkout. With both switched off, the checkout says you will contact the customer to arrange payment. Orders always start as unpaid and you mark them paid yourself.", "الدفع الإلكتروني بالبطاقة غير مفعّل بعد. إلى ذلك الحين اختر ما يراه العميل عند إتمام الطلب. عند إيقاف الخيارين يُخبَر العميل بأنكم ستتواصلون معه لترتيب الدفع. تبدأ الطلبات دائمًا كغير مدفوعة وتحددها أنت كمدفوعة.")}>
+        <Panel title={tr("Bank transfer payment", "الدفع بالتحويل البنكي")} hint={tr("Customers pay by bank transfer only. The instructions and your bank details are shown at checkout and on the order confirmation. Until you fill in the bank details, customers see “to be added” in their place. Orders always start as unpaid and you mark them paid yourself.", "يدفع العملاء بالتحويل البنكي فقط. تظهر التعليمات وبيانات حسابكم البنكي عند إتمام الطلب وفي صفحة تأكيد الطلب. إلى أن تُدخلوا بيانات البنك يرى العميل عبارة «يُضاف لاحقًا» مكانها. تبدأ الطلبات دائمًا كغير مدفوعة وتحددونها أنتم كمدفوعة.")}>
           <div className="space-y-4">
-            <label className="flex items-center gap-2 text-sm"><Switch checked={s.payment.cod} onCheckedChange={(v) => set("payment", { cod: v })} /> {tr("Offer cash on delivery", "إتاحة الدفع نقدًا عند الاستلام")}</label>
-            <label className="flex items-center gap-2 text-sm"><Switch checked={s.payment.bank_transfer} onCheckedChange={(v) => set("payment", { bank_transfer: v })} /> {tr("Offer bank transfer", "إتاحة التحويل البنكي")}</label>
-            {s.payment.bank_transfer && (
-              <BiField label={tr("Bank details shown to the customer", "بيانات البنك التي تظهر للعميل")} rows={3} en={s.payment.bank_details_en} ar={s.payment.bank_details_ar} onEn={(v) => set("payment", { bank_details_en: v })} onAr={(v) => set("payment", { bank_details_ar: v })} />
-            )}
+            <BiField label={tr("Payment instructions", "تعليمات الدفع")} rows={3} en={s.payment.instructions_en} ar={s.payment.instructions_ar} onEn={(v) => set("payment", { instructions_en: v })} onAr={(v) => set("payment", { instructions_ar: v })} />
+            <BiField label={tr("Bank details (bank name, account name, IBAN)", "بيانات البنك (اسم البنك، اسم الحساب، الآيبان)")} rows={4} en={s.payment.bank_details_en} ar={s.payment.bank_details_ar} onEn={(v) => set("payment", { bank_details_en: v })} onAr={(v) => set("payment", { bank_details_ar: v })} />
           </div>
           <SaveButton />
         </Panel>

@@ -4,6 +4,30 @@ import { z } from "zod";
 export const LOGO_PATH = /^customer-logos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp|pdf)$/;
 export const LOGO_MAX_BYTES = 5 * 1024 * 1024;
 
+/**
+ * Reads a UAE phone number written locally (0508060788, 04 123 4567) or internationally
+ * (+971508060788, 00971…, 971…) and returns it as +971XXXXXXXXX, or null when it is not one.
+ */
+export function normalizeUaePhone(input: string): string | null {
+  const raw = input
+    .trim()
+    .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0));
+  if (!/^\+?[0-9][0-9\s\-()]*$/.test(raw)) return null;
+  let d = raw.replace(/\D/g, "");
+  let national = false;
+  if (raw.startsWith("+")) {
+    if (!d.startsWith("971")) return null;
+    d = d.slice(3);
+  } else if (d.startsWith("00971")) d = d.slice(5);
+  else if (d.startsWith("971") && d.length >= 11) d = d.slice(3);
+  else national = true;
+  if (d.startsWith("0")) d = d.slice(1);
+  else if (national && !/^5\d{8}$/.test(d)) return null;
+  // Mobile numbers are 5X XXX XXXX; landlines are one area digit and seven more.
+  return /^5\d{8}$/.test(d) || /^[234679]\d{7}$/.test(d) ? `+971${d}` : null;
+}
+
 export const lineSchema = z.object({
   productId: z.string().uuid(),
   quantity: z.number().int().min(1).max(99),
@@ -18,13 +42,21 @@ export const checkoutSchema = z.object({
 });
 export const orderSchema = checkoutSchema.extend({
   name: z.string().trim().min(2).max(100),
-  phone: z.string().trim().regex(/^\+?[0-9][0-9\s-]{6,18}$/),
+  phone: z
+    .string()
+    .max(30)
+    .transform((value, ctx) => {
+      const phone = normalizeUaePhone(value);
+      if (phone) return phone;
+      ctx.addIssue({ code: "custom", message: "Not a UAE phone number" });
+      return z.NEVER;
+    }),
   email: z.string().trim().email().max(255).nullable(),
   area: z.string().trim().min(2).max(120),
   villa: z.string().trim().min(1).max(40),
   locationUrl: z.string().trim().max(500).regex(/^https?:\/\/[^\s<>"']+$/i),
   address: z.string().trim().max(500),
   notes: z.string().trim().max(500),
-  paymentMethod: z.enum(["pending", "cod", "bank_transfer"]),
+  paymentMethod: z.literal("bank_transfer"),
   language: z.enum(["en", "ar"]),
 });

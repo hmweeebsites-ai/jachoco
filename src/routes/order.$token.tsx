@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { StoreLayout, Ornament } from "@/components/store/StoreLayout";
 import { InvoiceActions } from "@/components/InvoiceActions";
 import { BEAR_URL } from "@/components/store/Mascot";
+import { bankTransferText } from "@/lib/settings";
 
 export const Route = createFileRoute("/order/$token")({
   loader: async ({ context, params }) => {
@@ -57,6 +58,7 @@ function OrderError({ reset }: ErrorComponentProps) {
 function OrderPage() {
   const { order, settings } = Route.useLoaderData();
   const { tr, lang, pick } = useLang();
+  const bank = bankTransferText(settings.payment, lang);
   const t = (map: Parameters<typeof bi>[0], key: string) => { const l = bi(map, key); return tr(l.en, l.ar); };
 
   return (
@@ -68,9 +70,9 @@ function OrderPage() {
           <h1 className="mt-4 text-4xl text-primary">{tr("Thank you for your order", "شكرًا لطلبكم")}</h1>
           <Ornament className="mt-4" />
           <p className="mt-4 text-muted-foreground">
-            {order.payment_method === "pending"
-              ? tr("We have received your order and will contact you to confirm it and arrange payment.", "استلمنا طلبكم وسنتواصل معكم لتأكيده وترتيب الدفع.")
-              : tr("We have received your order and will contact you to confirm it.", "استلمنا طلبكم وسنتواصل معكم لتأكيده.")}
+            {order.payment_method === "bank_transfer" && order.payment_status === "unpaid"
+              ? tr("We have received your order. Please complete the bank transfer below to confirm it.", "استلمنا طلبكم. يرجى إتمام التحويل البنكي أدناه لتأكيده.")
+              : tr("We have received your order.", "استلمنا طلبكم.")}
           </p>
         </div>
 
@@ -94,10 +96,13 @@ function OrderPage() {
               )}
             </div>
           </dl>
-          {order.payment_method === "bank_transfer" && order.payment_status === "unpaid" && pick(settings.payment, "bank_details") && (
+          {order.payment_method === "bank_transfer" && order.payment_status === "unpaid" && (
             <div className="mt-5 rounded-md bg-accent p-4 text-sm">
-              <p className="font-medium">{tr("Bank transfer details", "بيانات التحويل البنكي")}</p>
-              <p className="mt-1 whitespace-pre-line">{pick(settings.payment, "bank_details")}</p>
+              <p className="font-medium">{tr("How to pay — bank transfer", "طريقة الدفع — تحويل بنكي")}</p>
+              {bank.instructions && <p className="mt-1 whitespace-pre-line">{bank.instructions}</p>}
+              <p className="mt-3">{tr("Amount to transfer:", "المبلغ المطلوب تحويله:")} <span className="font-medium text-primary">{money(order.total, lang)}</span></p>
+              <p className="mt-3 font-medium">{tr("Bank account details", "بيانات الحساب البنكي")}</p>
+              <p className="mt-1 whitespace-pre-line" dir="auto">{bank.details}</p>
             </div>
           )}
 

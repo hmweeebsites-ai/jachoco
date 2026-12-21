@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Checkbox } from "@/components/ui/checkbox";
+import { bankTransferText } from "@/lib/settings";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SectionTitle, StoreLayout } from "@/components/store/StoreLayout";
 
@@ -38,6 +39,11 @@ export const Route = createFileRoute("/checkout")({
 
 type Errors = Partial<Record<"name" | "phone" | "email" | "zone" | "area" | "villa" | "location", string>>;
 
+/** The customer's details are kept only in their own browser, so no account is needed. */
+const SAVED_KEY = "ja_address_v1";
+const SAVED_FIELDS = ["name", "phone", "email", "zoneId", "area", "villa", "locationUrl", "address"] as const;
+const EMPTY_FORM = { name: "", phone: "", email: "", zoneId: "", area: "", villa: "", locationUrl: "", address: "", notes: "" };
+
 const Star = () => <span aria-hidden="true" className="text-destructive"> *</span>;
 
 function Checkout() {
@@ -50,18 +56,35 @@ function Checkout() {
   const submit = useServerFn(submitOrder);
   const { settings, zones, products } = data;
 
-  const [form, setForm] = useState({ name: "", phone: "", email: "", zoneId: "", area: "", villa: "", locationUrl: "", address: "", notes: "" });
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [remember, setRemember] = useState(false);
+  const [hasSaved, setHasSaved] = useState(false);
+  useEffect(() => {
+    try {
+      const raw: unknown = JSON.parse(localStorage.getItem(SAVED_KEY) ?? "null");
+      if (typeof raw !== "object" || raw === null) return;
+      const saved = raw as Record<string, unknown>;
+      const filled = Object.fromEntries(SAVED_FIELDS.map((k) => [k, typeof saved[k] === "string" ? saved[k].slice(0, 500) : ""]));
+      setForm((f) => ({ ...f, ...filled }));
+      setRemember(true);
+      setHasSaved(true);
+    } catch {
+      // Unreadable saved details are ignored; the customer simply fills the form.
+    }
+  }, []);
+  function forgetSaved() {
+    try { localStorage.removeItem(SAVED_KEY); } catch { /* nothing to remove */ }
+    setForm((f) => ({ ...EMPTY_FORM, notes: f.notes }));
+    setRemember(false);
+    setHasSaved(false);
+    setErrors({});
+  }
   const [locating, setLocating] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [codeInput, setCodeInput] = useState("");
   const [applied, setApplied] = useState<{ code: string; amount: number } | null>(null);
   const [codeError, setCodeError] = useState("");
-  const methods = [
-    ...(settings.payment.cod ? (["cod"] as const) : []),
-    ...(settings.payment.bank_transfer ? (["bank_transfer"] as const) : []),
-  ];
-  const [method, setMethod] = useState<"cod" | "bank_transfer" | null>(null);
-  const paymentMethod = method ?? methods[0] ?? "pending";
+  const bank = bankTransferText(settings.payment, lang);
 
   const rows = lines.flatMap((line) => {
     const product = products.find((p) => p.id === line.productId);
@@ -73,7 +96,10 @@ function Checkout() {
   const zone = zones.find((z) => z.id === form.zoneId) ?? null;
   const discountAmount = applied?.amount ?? 0;
   const afterDiscount = subtotal - discountAmount;
-  const deliveryFee = !zone ? 0 : zone.free_over !== null && afterDiscount >= zone.free_over ? 0 : zone.fee;
+  // When every city has the same fee, it is shown before a city is chosen.
+  const firstZone = zones[0];
+  const flatFee = firstZone && zones.every((z) => z.fee === firstZone.fee && z.free_over === null) ? firstZone.fee : null;
+  const deliveryFee = !zone ? (flatFee ?? 0) : zone.free_over !== null && afterDiscount >= zone.free_over ? 0 : zone.fee;
   const total = afterDiscount + deliveryFee;
 
   const problemText: Record<string, string> = {
@@ -90,7 +116,6 @@ function Checkout() {
     ZONE_REQUIRED: tr("Please choose your city or emirate.", "يرجى اختيار المدينة أو الإمارة."),
     LOGO_REQUIRED: tr("A custom tray in your cart has no logo. Please remove it and add it again with your logo.", "توجد صينية خاصة في سلتك بدون شعار. يرجى إزالتها وإضافتها مجددًا مع شعارك."),
     DISCOUNT_INVALID: tr("The discount code can no longer be used. Please remove it.", "لم يعد رمز الخصم صالحًا. يرجى إزالته."),
-    PAYMENT_METHOD: tr("That payment option is not available. Please refresh the page.", "طريقة الدفع غير متاحة. يرجى تحديث الصفحة."),
   };
 
   const applyCode = useMutation({
@@ -120,6 +145,12 @@ function Checkout() {
         await queryClient.invalidateQueries({ queryKey: storeQuery.queryKey });
         return;
       }
+      try {
+        if (remember) localStorage.setItem(SAVED_KEY, JSON.stringify(Object.fromEntries(SAVED_FIELDS.map((k) => [k, form[k].trim()]))));
+        else localStorage.removeItem(SAVED_KEY);
+      } catch {
+        // Saving is a convenience; the order itself is already placed.
+      }
       clear();
       await queryClient.invalidateQueries({ queryKey: storeQuery.queryKey });
       await navigate({ to: "/order/$token", params: { token: result.token } });
@@ -141,7 +172,7 @@ function Checkout() {
       locationUrl: form.locationUrl,
       address: form.address,
       notes: form.notes,
-      paymentMethod,
+      paymentMethod: "bank_transfer",
       language: lang,
     });
     const next: Errors = {};
@@ -150,7 +181,7 @@ function Checkout() {
       for (const issue of parsed.error.issues) {
         const field = issue.path[0];
         if (field === "name") next.name = tr("Please enter your full name.", "يرجى إدخال الاسم الكامل.");
-        if (field === "phone") next.phone = tr("Please enter a valid phone number.", "يرجى إدخال رقم هاتف صحيح.");
+        if (field === "phone") next.phone = tr("Please enter a valid UAE phone number, for example 0508060788 or +971508060788.", "يرجى إدخال رقم هاتف إماراتي صحيح، مثل 0508060788 أو ‎+971508060788.");
         if (field === "email") next.email = tr("Please enter a valid email, or leave it empty.", "يرجى إدخال بريد صحيح أو تركه فارغًا.");
         if (field === "area") next.area = tr("Please enter your area.", "يرجى إدخال المنطقة.");
         if (field === "villa") next.villa = tr("Please enter your villa number.", "يرجى إدخال رقم الفيلا.");
@@ -227,6 +258,12 @@ function Checkout() {
           <div className="space-y-8">
             <fieldset className="space-y-4">
               <legend className="text-2xl text-primary">{tr("Your details", "بياناتك")}</legend>
+              {hasSaved && (
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md bg-accent px-4 py-3 text-sm">
+                  <p>{tr("We filled in your saved details. You can edit anything below.", "عبّأنا بياناتكم المحفوظة. يمكنكم تعديل أي حقل أدناه.")}</p>
+                  <button type="button" className="text-primary underline-offset-4 hover:underline" onClick={forgetSaved}>{tr("Clear saved details", "مسح البيانات المحفوظة")}</button>
+                </div>
+              )}
               <div>
                 <Label htmlFor="name">{tr("Full name", "الاسم الكامل")}<Star /></Label>
                 <Input id="name" aria-required="true" autoComplete="name" maxLength={100} className="mt-1.5 bg-card" {...field("name")} />
@@ -235,7 +272,7 @@ function Checkout() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="phone">{tr("Phone number", "رقم الهاتف")}<Star /></Label>
-                  <Input id="phone" aria-required="true" type="tel" dir="ltr" autoComplete="tel" placeholder="+971 5X XXX XXXX" maxLength={20} className="mt-1.5 bg-card" {...field("phone")} />
+                  <Input id="phone" aria-required="true" type="tel" dir="ltr" autoComplete="tel" placeholder="05X XXX XXXX" maxLength={30} className="mt-1.5 bg-card" {...field("phone")} />
                   {err("phone")}
                 </div>
                 <div>
@@ -248,10 +285,15 @@ function Checkout() {
 
             <fieldset className="space-y-4">
               <legend className="text-2xl text-primary">{tr("Delivery", "التوصيل")}</legend>
+              {flatFee !== null && flatFee > 0 && (
+                <p className="rounded-md border border-border bg-card px-4 py-3 text-sm">
+                  {tr("Delivery fee:", "رسوم التوصيل:")} <span className="font-medium text-primary">{money(flatFee, lang)}</span> {tr("for all UAE locations.", "لجميع مناطق الإمارات.")}
+                </p>
+              )}
               {zones.length > 0 && (
                 <div>
                   <Label htmlFor="zone">{tr("City / emirate", "المدينة / الإمارة")}<Star /></Label>
-                  <Select value={form.zoneId} onValueChange={(v) => { setForm((f) => ({ ...f, zoneId: v })); clearError("zone"); }}>
+                  <Select key={hasSaved ? "saved" : "new"} value={form.zoneId} onValueChange={(v) => { setForm((f) => ({ ...f, zoneId: v })); clearError("zone"); }}>
                     <SelectTrigger id="zone" className="mt-1.5 bg-card">
                       <SelectValue placeholder={tr("Choose your city or emirate", "اختر المدينة أو الإمارة")} />
                     </SelectTrigger>
@@ -297,32 +339,20 @@ function Checkout() {
                 <Label htmlFor="notes">{tr("Order notes (optional)", "ملاحظات الطلب (اختياري)")}</Label>
                 <Textarea id="notes" rows={2} maxLength={500} className="mt-1.5 bg-card" {...field("notes")} />
               </div>
+              <div className="flex items-start gap-3">
+                <Checkbox id="remember" className="mt-0.5" checked={remember} onCheckedChange={(v) => setRemember(v === true)} />
+                <Label htmlFor="remember" className="font-normal leading-snug">{tr("Save my details and delivery address on this device for my next order", "حفظ بياناتي وعنوان التوصيل على هذا الجهاز لطلبي القادم")}</Label>
+              </div>
             </fieldset>
 
             <fieldset className="space-y-3">
               <legend className="text-2xl text-primary">{tr("Payment", "الدفع")}</legend>
-              {methods.length === 0 ? (
-                <p className="rounded-md border border-border bg-card p-4 text-sm text-foreground/80">
-                  {tr(
-                    "No payment is taken now. After you place your order, we will contact you to confirm it and arrange payment.",
-                    "لا يتم خصم أي مبلغ الآن. بعد إرسال طلبك سنتواصل معك لتأكيده وترتيب الدفع.",
-                  )}
-                </p>
-              ) : (
-                <RadioGroup value={paymentMethod} onValueChange={(v) => setMethod(v === "bank_transfer" ? "bank_transfer" : "cod")} className="gap-3">
-                  {methods.map((m) => (
-                    <Label key={m} htmlFor={`pay-${m}`} className="flex cursor-pointer items-start gap-3 rounded-md border border-border bg-card p-4 font-normal">
-                      <RadioGroupItem id={`pay-${m}`} value={m} className="mt-0.5" />
-                      <span>
-                        <span className="block font-medium">{m === "cod" ? tr("Cash on delivery", "الدفع نقدًا عند الاستلام") : tr("Bank transfer", "تحويل بنكي")}</span>
-                        {m === "bank_transfer" && pick(settings.payment, "bank_details") && (
-                          <span className="mt-1 block whitespace-pre-line text-sm text-muted-foreground">{pick(settings.payment, "bank_details")}</span>
-                        )}
-                      </span>
-                    </Label>
-                  ))}
-                </RadioGroup>
-              )}
+              <div className="rounded-md border border-border bg-card p-4 text-sm">
+                <p className="font-medium">{tr("Bank transfer", "تحويل بنكي")}</p>
+                {bank.instructions && <p className="mt-1 whitespace-pre-line text-foreground/80">{bank.instructions}</p>}
+                <p className="mt-3 font-medium">{tr("Bank account details", "بيانات الحساب البنكي")}</p>
+                <p className="mt-1 whitespace-pre-line" dir="auto">{bank.details}</p>
+              </div>
             </fieldset>
           </div>
 
@@ -364,8 +394,8 @@ function Checkout() {
                 <div className="flex justify-between text-forest"><dt>{tr("Discount", "الخصم")}</dt><dd>−{money(discountAmount, lang)}</dd></div>
               )}
               <div className="flex justify-between">
-                <dt className="text-muted-foreground">{tr("Delivery", "التوصيل")}</dt>
-                <dd>{zones.length > 0 && !zone ? tr("Choose your city", "اختر المدينة") : deliveryFee > 0 ? money(deliveryFee, lang) : tr("Free", "مجاني")}</dd>
+                <dt className="text-muted-foreground">{tr("Delivery fee", "رسوم التوصيل")}</dt>
+                <dd>{zones.length > 0 && !zone && flatFee === null ? tr("Choose your city", "اختر المدينة") : deliveryFee > 0 ? money(deliveryFee, lang) : tr("Free", "مجاني")}</dd>
               </div>
               <div className="flex justify-between border-t border-border pt-3 text-lg font-medium text-primary"><dt>{tr("Total", "الإجمالي")}</dt><dd>{money(total, lang)}</dd></div>
             </dl>

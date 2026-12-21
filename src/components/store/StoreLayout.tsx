@@ -6,7 +6,7 @@ import pattern from "@/assets/cacao-leaves-pattern.webp.asset.json";
 import { storeQuery } from "@/lib/store.queries";
 import { useLang } from "@/lib/i18n";
 import { useCart } from "@/lib/cart";
-import { socialLink, whatsappLink } from "@/lib/settings";
+import { ESTABLISHED_YEAR, socialLink, whatsappLink } from "@/lib/settings";
 import { Logo } from "./Logo";
 import { Mascot } from "./Mascot";
 import { TikTokIcon, WhatsAppIcon } from "./SocialIcons";
@@ -99,6 +99,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
           <div>
             <Logo customUrl={null} className="h-24 text-cream" />
             <p className="mt-4 max-w-xs text-sm text-primary-foreground/75">{tr("From an Emirati home to the world.", "من دار إماراتية إلى العالم.")}</p>
+            <p className="mt-2 text-sm tracking-wide text-gold">{tr(`Established in ${ESTABLISHED_YEAR}`, `تأسست عام ${ESTABLISHED_YEAR}`)}</p>
           </div>
           <div className="text-sm">
             <h2 className="text-lg text-gold">{tr("Shop", "تسوّق")}</h2>

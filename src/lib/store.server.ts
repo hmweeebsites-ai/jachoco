@@ -100,7 +100,7 @@ export type PlaceOrderInput = CheckoutInput & {
   locationUrl: string;
   address: string;
   notes: string;
-  paymentMethod: "pending" | "cod" | "bank_transfer";
+  paymentMethod: "bank_transfer";
   language: "en" | "ar";
 };
 export type PlaceOrderResult = { ok: true; token: string; orderNumber: string } | { ok: false; error: string; productId?: string };
@@ -111,11 +111,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   if (zoneRequired && !zone) return { ok: false, error: "ZONE_REQUIRED" };
   if (totals.discountProblem) return { ok: false, error: "DISCOUNT_INVALID" };
 
-  // Only the payment choices the admin switched on are accepted; otherwise payment is arranged later.
-  const settingsRow = await supabaseAdmin.from("site_settings").select("data").eq("id", 1).maybeSingle();
-  const pay = resolveSettings(settingsRow.data?.data).payment;
-  const allowed = input.paymentMethod === "pending" || (input.paymentMethod === "cod" && pay.cod) || (input.paymentMethod === "bank_transfer" && pay.bank_transfer);
-  if (!allowed) return { ok: false, error: "PAYMENT_METHOD" };
+  // Bank transfer is the only way to pay; the order stays unpaid until the admin marks it paid.
 
   const payload = {
     customer_name: input.name,

@@ -4,6 +4,7 @@ import corner from "@/assets/cacao-corner.webp.asset.json";
 import pattern from "@/assets/cacao-leaves-pattern.webp.asset.json";
 import { storeQuery } from "@/lib/store.queries";
 import { useLang } from "@/lib/i18n";
+import { ESTABLISHED_YEAR } from "@/lib/settings";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/store/Logo";
 import { Ornament, SectionTitle, StoreLayout } from "@/components/store/StoreLayout";
@@ -146,6 +147,7 @@ function Home() {
             <div className="px-8 py-12 text-center sm:px-14">
               <Logo className="mx-auto h-20 text-cream" />
               <h2 className="mt-6 text-3xl text-gold">{pick(settings.story, "title")}</h2>
+              <p className="mt-2 text-sm tracking-wide text-primary-foreground/80">{tr(`Established in ${ESTABLISHED_YEAR}`, `تأسست عام ${ESTABLISHED_YEAR}`)}</p>
               <Ornament className="mt-4 [&::after]:bg-cream/40 [&::before]:bg-cream/40 [&>span]:bg-gold" />
               <p className="mt-5 text-lg leading-relaxed text-primary-foreground/90">{pick(settings.story, "text")}</p>
             </div>

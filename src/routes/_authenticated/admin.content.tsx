@@ -27,7 +27,7 @@ function Content() {
       toast.success(tr("Saved. The store is updated.", "تم الحفظ. تم تحديث المتجر."));
       await Promise.all([queryClient.invalidateQueries({ queryKey: ["admin", "settings"] }), queryClient.invalidateQueries({ queryKey: ["store"] })]);
     },
-    onError: () => toast.error(tr("The changes could not be saved.", "تعذر حفظ التغييرات.")),
+    onError: () => toast.error(tr("The changes were not saved. Check your internet connection and press Save again.", "لم تُحفظ التغييرات. تحقق من اتصال الإنترنت واضغط حفظ مرة أخرى.")),
   });
 
   if (settings.isPending || !s) return settings.isError ? <LoadError retry={() => void settings.refetch()} /> : <Loading />;

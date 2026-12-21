@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Paperclip } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { customerLogoLink, fetchOrder, fetchSettings } from "@/lib/admin";
@@ -13,8 +13,17 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Loading, LoadError, Panel, StatusBadge } from "@/components/admin/ui";
 import { InvoiceActions } from "@/components/InvoiceActions";
+
+/** The usual next step for each status, offered as one button. */
+const NEXT_STEP: Record<string, { to: string; en: string; ar: string; hintEn: string; hintAr: string }> = {
+  new: { to: "confirmed", en: "Confirm order", ar: "تأكيد الطلب", hintEn: "New order. Check the details below, then confirm it.", hintAr: "طلب جديد. راجع التفاصيل أدناه ثم أكّده." },
+  confirmed: { to: "preparing", en: "Start preparing", ar: "بدء التحضير", hintEn: "Confirmed. Press when you start making it.", hintAr: "مؤكد. اضغط عند بدء تحضيره." },
+  preparing: { to: "out_for_delivery", en: "Send out for delivery", ar: "إرسال للتوصيل", hintEn: "Being prepared. Press when it leaves for delivery.", hintAr: "قيد التحضير. اضغط عند خروجه للتوصيل." },
+  out_for_delivery: { to: "delivered", en: "Mark as delivered", ar: "تم التوصيل", hintEn: "On its way. Press when the customer has received it.", hintAr: "في الطريق. اضغط عند استلام العميل له." },
+};
 
 export const Route = createFileRoute("/_authenticated/admin/orders/$id")({ component: OrderDetails });
 
@@ -26,6 +35,7 @@ function OrderDetails() {
   const settings = useQuery({ queryKey: ["admin", "settings"], queryFn: fetchSettings });
   const flush = useFlushNotifications();
   const [notes, setNotes] = useState("");
+  const [askCancel, setAskCancel] = useState(false);
   useEffect(() => { if (order.data) setNotes(order.data.admin_notes); }, [order.data]);
 
   const update = useMutation({
@@ -38,7 +48,7 @@ function OrderDetails() {
       toast.success(tr("Saved", "تم الحفظ"));
       await queryClient.invalidateQueries({ queryKey: ["admin"] });
     },
-    onError: () => toast.error(tr("The change could not be saved.", "تعذر حفظ التغيير.")),
+    onError: () => toast.error(tr("The change was not saved. Check your internet connection and try again.", "لم يُحفظ التغيير. تحقق من اتصال الإنترنت وحاول مرة أخرى.")),
   });
 
   const Back = isAr ? ArrowRight : ArrowLeft;
@@ -47,6 +57,8 @@ function OrderDetails() {
   if (order.isError || settings.isError) return <LoadError retry={() => { void order.refetch(); void settings.refetch(); }} />;
   const o = order.data;
   if (!o) return <div>{back}<p className="mt-6 text-muted-foreground">{tr("This order does not exist.", "هذا الطلب غير موجود.")}</p></div>;
+  const next = NEXT_STEP[o.status];
+  const hasCustomTray = o.items.some((item) => item.logo_path);
   const opt = (map: Parameters<typeof bi>[0], key: string) => tr(bi(map, key).en, bi(map, key).ar);
 
   return (
@@ -60,9 +72,36 @@ function OrderDetails() {
         <div className="flex gap-2"><StatusBadge kind="order" value={o.status} /><StatusBadge kind="payment" value={o.payment_status} /></div>
       </div>
 
+      <section className="mb-6 rounded-md border border-gold bg-gold/15 p-5" aria-label={tr("Next step", "الخطوة التالية")}>
+        <p className="font-medium text-primary">
+          {next ? tr(next.hintEn, next.hintAr) : o.status === "delivered" ? tr("Delivered. This order is complete.", "تم التوصيل. هذا الطلب مكتمل.") : tr("This order is cancelled. Its products are back in stock.", "هذا الطلب ملغي. عادت منتجاته إلى المخزون.")}
+        </p>
+        {hasCustomTray && <p className="mt-1 text-sm">{tr("This order has a Custom Tray: the customer's logo is under Products below.", "في هذا الطلب صينية مخصصة: شعار العميل موجود في قسم المنتجات أدناه.")}</p>}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {next && <Button disabled={update.isPending} onClick={() => update.mutate({ status: next.to })}><Check /> {tr(next.en, next.ar)}</Button>}
+          {o.payment_status === "unpaid" && o.status !== "cancelled" && <Button variant="outline" disabled={update.isPending} onClick={() => update.mutate({ payment_status: "paid" })}>{tr("Mark as paid", "تحديد كمدفوع")}</Button>}
+          {o.status === "cancelled" && <Button variant="outline" disabled={update.isPending} onClick={() => update.mutate({ status: "new" })}>{tr("Reopen order", "إعادة فتح الطلب")}</Button>}
+          {o.status !== "cancelled" && o.status !== "delivered" && <Button variant="ghost" className="text-destructive" disabled={update.isPending} onClick={() => setAskCancel(true)}>{tr("Cancel order", "إلغاء الطلب")}</Button>}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">{tr("The customer sees each change on their order page straight away.", "يرى العميل كل تغيير في صفحة طلبه فورًا.")}</p>
+      </section>
+
+      <AlertDialog open={askCancel} onOpenChange={setAskCancel}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Cancel this order?", "إلغاء هذا الطلب؟")}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("The customer is told it was cancelled and its products go back into stock. You can reopen it later.", "يُبلَّغ العميل بالإلغاء وتعود منتجاته إلى المخزون. يمكنك إعادة فتحه لاحقًا.")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Keep the order", "إبقاء الطلب")}</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => update.mutate({ status: "cancelled" })}>{tr("Cancel order", "إلغاء الطلب")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-6">
-          <Panel title="Invoice / الفاتورة" hint={tr("View, download or print the PDF invoice for this order. It always shows the current payment status.", "اعرض أو حمّل أو اطبع فاتورة PDF لهذا الطلب. تُظهر دائمًا حالة الدفع الحالية.")}>
+          <Panel title={tr("Invoice", "الفاتورة")} hint={tr("View, download or print the PDF invoice for this order. It always shows the current payment status.", "اعرض أو حمّل أو اطبع فاتورة PDF لهذا الطلب. تُظهر دائمًا حالة الدفع الحالية.")}>
             <InvoiceActions order={o} settings={settings.data} admin />
           </Panel>
 
@@ -115,8 +154,8 @@ function OrderDetails() {
         </div>
 
         <div className="space-y-6">
-          <Panel title={tr("Order status", "حالة الطلب")} hint={tr("Cancelling an order puts its products back in stock.", "إلغاء الطلب يعيد منتجاته إلى المخزون.")}>
-            <Select value={o.status} onValueChange={(v) => update.mutate({ status: v })}>
+          <Panel title={tr("Order status", "حالة الطلب")} hint={tr("Usually the button at the top is enough. Choose here only to set a different status.", "غالبًا يكفي الزر في الأعلى. اختر من هنا فقط لتحديد حالة مختلفة.")}>
+            <Select value={o.status} onValueChange={(v) => (v === "cancelled" ? setAskCancel(true) : update.mutate({ status: v }))}>
               <SelectTrigger className="bg-background" aria-label={tr("Order status", "حالة الطلب")}><SelectValue /></SelectTrigger>
               <SelectContent>{ORDER_STATUSES.map((s) => <SelectItem key={s} value={s}>{opt(STATUS_LABEL, s)}</SelectItem>)}</SelectContent>
             </Select>

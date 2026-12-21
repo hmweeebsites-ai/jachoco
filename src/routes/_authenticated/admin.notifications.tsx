@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing, CheckCheck, Loader2, Play, RefreshCw, Trash2, X } from "lucide-react";
+import { BellRing, CheckCheck, ChevronDown, Loader2, Play, RefreshCw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   clearNotifications, deleteNotification, fetchDeliveries, fetchNotificationSettings, fetchNotifications, markAllRead, markRead, saveNotificationSettings,
@@ -84,7 +84,7 @@ function History() {
   const act = useMutation({
     mutationFn: (job: () => Promise<void>) => job(),
     onSuccess: refresh,
-    onError: () => toast.error(tr("The change could not be saved.", "تعذر حفظ التغيير.")),
+    onError: () => toast.error(tr("The change was not saved. Check your internet connection and try again.", "لم يُحفظ التغيير. تحقق من اتصال الإنترنت وحاول مرة أخرى.")),
   });
 
   if (list.isPending) return <Loading />;
@@ -135,6 +135,7 @@ function Settings() {
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["admin", "notification-settings"], queryFn: fetchNotificationSettings });
   const [s, setS] = useState<NotificationSettings | null>(null);
+  const [tools, setTools] = useState(false);
   useEffect(() => { if (settings.data) setS(settings.data); }, [settings.data]);
   const save = useMutation({
     mutationFn: saveNotificationSettings,
@@ -172,12 +173,12 @@ function Settings() {
 
       <Panel title={tr("Alerts for you", "تنبيهاتك")} hint={tr("Choose what you are told about, and where. Switch a whole channel off with the switch at the top of its column.", "اختر ما تُنبَّه به وأين. أوقف قناة كاملة بالمفتاح أعلى عمودها.")}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[28rem] text-sm">
+          <table className="w-full min-w-[19rem] text-sm">
             <thead>
               <tr className="border-b border-border">
                 <th className="py-2 text-start font-normal text-muted-foreground">{tr("Event", "الحدث")}</th>
                 {ADMIN_CHANNELS.map((c) => (
-                  <th key={c} className="px-2 py-2 text-center font-medium">
+                  <th key={c} className="px-1 py-2 text-center text-xs font-medium sm:px-2 sm:text-sm">
                     <span className="block">{tr(CHANNEL_LABEL[c].en, CHANNEL_LABEL[c].ar)}</span>
                     <Switch className="mt-1.5" checked={s.admin[c].enabled} onCheckedChange={(v) => setChannel(c, v)} aria-label={tr(`${CHANNEL_LABEL[c].en} alerts`, `تنبيهات ${CHANNEL_LABEL[c].ar}`)} />
                   </th>
@@ -238,8 +239,13 @@ function Settings() {
         </p>
       </Panel>
 
-      <TestPanel />
-      <DeliveryLog />
+      <div className="rounded-md border border-border bg-card">
+        <button type="button" aria-expanded={tools} onClick={() => setTools(!tools)} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-start">
+          <span><span className="block text-lg text-primary">{tr("Check that alerts work", "التأكد من عمل التنبيهات")}</span><span className="block text-sm text-muted-foreground">{tr("Send yourself a test and see what was sent.", "أرسل لنفسك تجربة واطّلع على ما أُرسل.")}</span></span>
+          <ChevronDown className={`size-4 shrink-0 transition-transform ${tools ? "rotate-180" : ""}`} />
+        </button>
+      </div>
+      {tools && <><TestPanel /><DeliveryLog /></>}
     </div>
   );
 }

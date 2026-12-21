@@ -34,7 +34,7 @@ export function PageHeader({ title, hint, actions }: { title: string; hint: stri
 
 export function Panel({ title, hint, children, className }: { title?: string; hint?: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-md border border-border bg-card p-5 ${className ?? ""}`}>
+    <section className={`min-w-0 rounded-md border border-border bg-card p-5 ${className ?? ""}`}>
       {title && <h2 className="text-xl text-primary">{title}</h2>}
       {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
       <div className={title || hint ? "mt-4" : ""}>{children}</div>
@@ -184,7 +184,7 @@ export function LoadError({ retry }: { retry: () => void }) {
   const { tr } = useLang();
   return (
     <div className="rounded-md border border-destructive/40 bg-destructive/5 p-6 text-center">
-      <p className="text-destructive">{tr("This could not be loaded.", "تعذر التحميل.")}</p>
+      <p className="text-destructive">{tr("This could not be loaded. Check your internet connection and try again.", "تعذر التحميل. تحقق من اتصال الإنترنت وحاول مرة أخرى.")}</p>
       <Button variant="outline" className="mt-3" onClick={retry}>{tr("Try again", "حاول مرة أخرى")}</Button>
     </div>
   );

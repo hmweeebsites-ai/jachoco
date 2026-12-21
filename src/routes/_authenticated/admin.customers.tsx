@@ -44,7 +44,7 @@ function Customers() {
         hint={tr("Everyone who has ordered, grouped by phone number, with how many times they ordered and how much they spent.", "كل من طلب من المتجر، مجمّعين حسب رقم الهاتف، مع عدد طلباتهم وإجمالي ما أنفقوه.")}
         actions={
           <Button variant="outline" onClick={() => downloadCsv("customers.csv", ["Name", "Phone", "Email", "Orders", "Total spent", "Last order"], rows.map((c) => [c.customer_name, c.customer_phone, c.customer_email, c.orders_count, c.total_spent, dateTime(c.last_order_at, "en")]))}>
-            <Download /> {tr("Export CSV", "تصدير CSV")}
+            <Download /> {tr("Download as spreadsheet", "تنزيل كجدول بيانات")}
           </Button>
         }
       />

@@ -110,8 +110,8 @@ function Orders() {
     <>
       <PageHeader
         title={tr("Orders", "الطلبات")}
-        hint={tr("Every order placed on the website. Open an order to change its status, record payment or get its invoice.", "كل الطلبات المرسلة من الموقع. افتح الطلب لتغيير حالته أو تسجيل الدفع أو الحصول على فاتورته.")}
-        actions={<Button variant="outline" disabled={exporting} onClick={() => void exportCsv()}><Download /> {tr("Export CSV", "تصدير CSV")}</Button>}
+        hint={tr("Tap an order to confirm it, mark it paid or get its invoice.", "اضغط على الطلب لتأكيده أو تسجيل الدفع أو الحصول على فاتورته.")}
+        actions={<Button variant="outline" disabled={exporting} onClick={() => void exportCsv()}><Download /> {tr("Download as spreadsheet", "تنزيل كجدول بيانات")}</Button>}
       />
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_12rem]">
         <label className="relative block">
@@ -153,7 +153,24 @@ function Orders() {
             {q || status || pay ? tr("No orders match these filters.", "لا توجد طلبات تطابق هذه الفلاتر.") : tr("No orders yet. They will appear here as soon as customers order.", "لا توجد طلبات بعد. ستظهر هنا فور طلب العملاء.")}
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-md border border-border bg-card">
+          <>
+          <ul className="space-y-3 md:hidden">
+            {rows.map((r) => (
+              <li key={r.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-md border border-border bg-card p-4">
+                <Checkbox className="mt-1" checked={selected.includes(r.id)} onCheckedChange={(v) => setSelected((s) => (v === true ? [...s, r.id] : s.filter((id) => id !== r.id)))} aria-label={tr(`Select ${r.order_number}`, `تحديد ${r.order_number}`)} />
+                <Link to="/admin/orders/$id" params={{ id: r.id }} className="min-w-0">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-primary" dir="ltr">{r.order_number}</span>
+                    <span className="font-medium whitespace-nowrap">{money(r.total, lang)}</span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-sm">{r.customer_name}</span>
+                  <span className="block text-xs text-muted-foreground">{dateTime(r.created_at, lang)}</span>
+                  <span className="mt-2 flex flex-wrap gap-2"><StatusBadge kind="order" value={r.status} /><StatusBadge kind="payment" value={r.payment_status} /></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-md border border-border bg-card md:block">
             <table className="w-full min-w-[44rem] text-sm">
               <thead className="border-b border-border text-start text-muted-foreground">
                 <tr>
@@ -181,6 +198,7 @@ function Orders() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
       {pages > 1 && (

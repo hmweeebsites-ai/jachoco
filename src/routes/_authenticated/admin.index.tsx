@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchOverview } from "@/lib/admin";
 import { useLang } from "@/lib/i18n";
@@ -10,7 +11,8 @@ import { BarChart } from "@/components/admin/BarChart";
 export const Route = createFileRoute("/_authenticated/admin/")({ component: Overview });
 
 function Overview() {
-  const { tr, lang, pick } = useLang();
+  const { tr, lang, pick, isAr } = useLang();
+  const Arrow = isAr ? ChevronLeft : ChevronRight;
   const overview = useQuery({ queryKey: ["admin", "overview"], queryFn: fetchOverview, refetchInterval: 30_000 });
   const to = dubaiDay(new Date());
   const from = dubaiDay(new Date(Date.now() - 13 * 86_400_000));
@@ -42,30 +44,46 @@ function Overview() {
   if (overview.isPending) return <Loading />;
   if (overview.isError) return <LoadError retry={() => void overview.refetch()} />;
   const o = overview.data;
+  const todo = [
+    { label: tr("New orders to confirm", "طلبات جديدة بانتظار التأكيد"), value: String(o.new_orders), on: o.new_orders > 0, to: "/admin/orders", search: { status: "new" } },
+    { label: tr("Waiting for payment", "بانتظار الدفع"), value: `${o.unpaid_orders} · ${money(o.unpaid_amount, lang)}`, on: o.unpaid_orders > 0, to: "/admin/orders", search: { pay: "unpaid" } },
+    { label: tr("Products low on stock", "منتجات مخزونها منخفض"), value: String(o.low_stock), on: o.low_stock > 0, to: "/admin/products", search: {} },
+  ] as const;
   const cards = [
     { label: tr("Orders today", "طلبات اليوم"), value: String(o.orders_today) },
     { label: tr("Sales today", "مبيعات اليوم"), value: money(o.revenue_today, lang) },
     { label: tr("Sales this month", "مبيعات هذا الشهر"), value: money(o.revenue_month, lang) },
-    { label: tr("New orders to review", "طلبات جديدة للمراجعة"), value: String(o.new_orders) },
-    { label: tr("Unpaid orders", "طلبات غير مدفوعة"), value: `${o.unpaid_orders} · ${money(o.unpaid_amount, lang)}` },
     { label: tr("Customers", "العملاء"), value: String(o.customers) },
   ];
 
   return (
     <>
-      <PageHeader title={tr("Overview", "نظرة عامة")} hint={tr("A quick look at how the store is doing today. It refreshes by itself every 30 seconds.", "نظرة سريعة على أداء المتجر اليوم. تُحدَّث تلقائيًا كل 30 ثانية.")} />
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+      <PageHeader title={tr("Home", "الرئيسية")} hint={tr("What needs you now, and how the shop is doing today.", "ما يحتاج إليك الآن، وأداء المتجر اليوم.")} />
+      <h2 className="mb-2 text-sm font-medium text-muted-foreground">{tr("Needs your attention", "يحتاج إلى انتباهك")}</h2>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {todo.map((c) => (
+          <Link key={c.label} to={c.to} search={c.search} className={`flex items-center justify-between gap-3 rounded-md border p-4 hover:border-primary ${c.on ? "border-gold bg-gold/15" : "border-border bg-card"}`}>
+            <span className="min-w-0">
+              <span className="block text-sm text-muted-foreground">{c.label}</span>
+              <span className="mt-1 block text-xl font-medium text-primary">{c.value}</span>
+            </span>
+            <Arrow className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        ))}
+      </div>
+      <h2 className="mt-6 mb-2 text-sm font-medium text-muted-foreground">{tr("Today", "اليوم")}</h2>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-md border border-border bg-card p-5">
+          <div key={c.label} className="rounded-md border border-border bg-card p-4">
             <p className="text-sm text-muted-foreground">{c.label}</p>
-            <p className="mt-2 text-2xl font-medium text-primary">{c.value}</p>
+            <p className="mt-1 text-xl font-medium text-primary">{c.value}</p>
           </div>
         ))}
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Panel title={tr("Sales in the last 14 days", "المبيعات في آخر 14 يومًا")} hint={tr("Cancelled orders are not counted.", "لا تُحتسب الطلبات الملغاة.")}>
-          {sales.data ? <BarChart points={sales.data.map((d) => ({ label: d.day.slice(5), value: Number(d.revenue), note: `${d.orders}` }))} /> : <Loading />}
+          {sales.data ? <BarChart points={sales.data.map((d) => ({ label: d.day.slice(8), value: Number(d.revenue), note: `${d.orders}` }))} /> : <Loading />}
         </Panel>
         <Panel title={tr("Stock alerts", "تنبيهات المخزون")} hint={tr("Products at or below their low-stock level.", "منتجات وصلت إلى حد المخزون المنخفض أو أقل.")}>
           {lowStock.data?.length === 0 && <p className="text-sm text-muted-foreground">{tr("All products are well stocked.", "جميع المنتجات متوفرة بكميات جيدة.")}</p>}

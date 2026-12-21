@@ -123,7 +123,7 @@ export function NotificationBell() {
         {recent.isPending ? (
           <p className="px-2 py-6 text-center text-sm text-muted-foreground">{tr("Loading…", "جارٍ التحميل…")}</p>
         ) : recent.isError ? (
-          <p className="px-2 py-6 text-center text-sm text-destructive">{tr("This could not be loaded.", "تعذر التحميل.")}</p>
+          <p className="px-2 py-6 text-center text-sm text-destructive">{tr("This could not be loaded. Check your internet connection and try again.", "تعذر التحميل. تحقق من اتصال الإنترنت وحاول مرة أخرى.")}</p>
         ) : recent.data.length === 0 ? (
           <p className="px-2 py-6 text-center text-sm text-muted-foreground">{tr("No notifications yet.", "لا توجد إشعارات بعد.")}</p>
         ) : (

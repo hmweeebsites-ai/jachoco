@@ -1,0 +1,127 @@
+import { createFileRoute, Link, notFound, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { CheckCircle2 } from "lucide-react";
+import { storeQuery } from "@/lib/store.queries";
+import { getOrder } from "@/lib/store.functions";
+import { useLang } from "@/lib/i18n";
+import { money, dateTime } from "@/lib/format";
+import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, STATUS_LABEL, bi } from "@/lib/labels";
+import { Button } from "@/components/ui/button";
+import { StoreLayout, Ornament } from "@/components/store/StoreLayout";
+import { InvoiceActions } from "@/components/InvoiceActions";
+
+export const Route = createFileRoute("/order/$token")({
+  loader: async ({ context, params }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(params.token)) throw notFound();
+    const [result] = await Promise.all([getOrder({ data: { token: params.token } }), context.queryClient.ensureQueryData(storeQuery)]);
+    if (!result) throw notFound();
+    return result;
+  },
+  head: () => ({
+    meta: [
+      { title: "Your order — AJ Chocolicious" },
+      { name: "description", content: "Your AJ Chocolicious order confirmation and invoice." },
+      { property: "og:title", content: "Your order — AJ Chocolicious" },
+      { property: "og:description", content: "Order confirmation and invoice." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  notFoundComponent: OrderNotFound,
+  errorComponent: OrderError,
+  component: OrderPage,
+});
+
+function OrderNotFound() {
+  const { tr } = useLang();
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-4 text-center">
+      <h1 className="text-3xl text-primary">{tr("We could not find this order", "لم نتمكن من العثور على هذا الطلب")}</h1>
+      <Button asChild><Link to="/">{tr("Back to the store", "العودة إلى المتجر")}</Link></Button>
+    </div>
+  );
+}
+
+function OrderError({ reset }: ErrorComponentProps) {
+  const { tr } = useLang();
+  const router = useRouter();
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-4 text-center">
+      <h1 className="text-3xl text-primary">{tr("Your order could not be loaded", "تعذر تحميل طلبك")}</h1>
+      <Button onClick={() => { void router.invalidate(); reset(); }}>{tr("Try again", "حاول مرة أخرى")}</Button>
+    </div>
+  );
+}
+
+function OrderPage() {
+  const { order, settings } = Route.useLoaderData();
+  const { tr, lang, pick } = useLang();
+  const t = (map: Parameters<typeof bi>[0], key: string) => { const l = bi(map, key); return tr(l.en, l.ar); };
+
+  return (
+    <StoreLayout>
+      <section className="mx-auto max-w-3xl px-4 py-12">
+        <div className="text-center">
+          <CheckCircle2 className="mx-auto size-12 text-forest" />
+          <h1 className="mt-4 text-4xl text-primary">{tr("Thank you for your order", "شكرًا لطلبكم")}</h1>
+          <Ornament className="mt-4" />
+          <p className="mt-4 text-muted-foreground">
+            {order.payment_method === "pending"
+              ? tr("We have received your order and will contact you to confirm it and arrange payment.", "استلمنا طلبكم وسنتواصل معكم لتأكيده وترتيب الدفع.")
+              : tr("We have received your order and will contact you to confirm it.", "استلمنا طلبكم وسنتواصل معكم لتأكيده.")}
+          </p>
+        </div>
+
+        <div className="mt-10 rounded-md border border-border bg-card p-6 sm:p-8">
+          <dl className="grid gap-4 text-sm sm:grid-cols-2">
+            <div><dt className="text-muted-foreground">{tr("Order number", "رقم الطلب")}</dt><dd className="text-lg font-medium text-primary" dir="ltr">{order.order_number}</dd></div>
+            <div><dt className="text-muted-foreground">{tr("Date", "التاريخ")}</dt><dd>{dateTime(order.created_at, lang)}</dd></div>
+            <div><dt className="text-muted-foreground">{tr("Order status", "حالة الطلب")}</dt><dd className="font-medium">{t(STATUS_LABEL, order.status)}</dd></div>
+            <div>
+              <dt className="text-muted-foreground">{tr("Payment", "الدفع")}</dt>
+              <dd className="font-medium">{t(PAYMENT_METHOD_LABEL, order.payment_method)} — {t(PAYMENT_STATUS_LABEL, order.payment_status)}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-muted-foreground">{tr("Delivery to", "التوصيل إلى")}</dt>
+              <dd>{order.customer_name} · <span dir="ltr">{order.customer_phone}</span></dd>
+              <dd className="whitespace-pre-line">{[pick(order, "zone_name"), order.address].filter(Boolean).join(lang === "ar" ? "، " : ", ")}</dd>
+            </div>
+          </dl>
+          {order.payment_method === "bank_transfer" && order.payment_status === "unpaid" && pick(settings.payment, "bank_details") && (
+            <div className="mt-5 rounded-md bg-accent p-4 text-sm">
+              <p className="font-medium">{tr("Bank transfer details", "بيانات التحويل البنكي")}</p>
+              <p className="mt-1 whitespace-pre-line">{pick(settings.payment, "bank_details")}</p>
+            </div>
+          )}
+
+          <ul className="mt-6 divide-y divide-border border-y border-border">
+            {order.items.map((item, i) => (
+              <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 py-4">
+                <div className="h-16 w-16 overflow-hidden rounded-md border border-border/70 bg-secondary">
+                  {item.image_url && <img src={item.image_url} alt="" className="h-full w-full object-cover" />}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-lg">{pick(item, "name")}</p>
+                  <p className="text-sm text-muted-foreground">{[pick(item, "options"), `${money(item.unit_price, lang)} × ${item.quantity}`].filter(Boolean).join(" · ")}</p>
+                </div>
+                <span className="font-medium">{money(item.line_total, lang)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="mt-5 ms-auto max-w-xs space-y-2 text-sm">
+            <div className="flex justify-between"><dt className="text-muted-foreground">{tr("Subtotal", "المجموع الفرعي")}</dt><dd>{money(order.subtotal, lang)}</dd></div>
+            {order.discount_amount > 0 && <div className="flex justify-between text-forest"><dt>{tr("Discount", "الخصم")}</dt><dd>−{money(order.discount_amount, lang)}</dd></div>}
+            <div className="flex justify-between"><dt className="text-muted-foreground">{tr("Delivery fee", "رسوم التوصيل")}</dt><dd>{order.delivery_fee > 0 ? money(order.delivery_fee, lang) : tr("Free", "مجاني")}</dd></div>
+            <div className="flex justify-between border-t border-border pt-3 text-lg font-medium text-primary"><dt>{tr("Total", "الإجمالي")}</dt><dd>{money(order.total, lang)}</dd></div>
+          </dl>
+
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
+            <InvoiceActions order={order} settings={settings} />
+            <Button asChild variant="ghost"><Link to="/shop">{tr("Continue shopping", "متابعة التسوق")}</Link></Button>
+          </div>
+          <p className="mt-4 text-xs text-muted-foreground">{tr("Keep this page's link to check your order later.", "احتفظ برابط هذه الصفحة لمتابعة طلبك لاحقًا.")}</p>
+        </div>
+      </section>
+    </StoreLayout>
+  );
+}

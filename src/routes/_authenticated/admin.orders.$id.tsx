@@ -1,0 +1,133 @@
+import { useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { fetchOrder, fetchSettings } from "@/lib/admin";
+import { useLang } from "@/lib/i18n";
+import { dateTime, money } from "@/lib/format";
+import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_METHOD_LABEL, PAYMENT_STATUSES, PAYMENT_STATUS_LABEL, STATUS_LABEL, bi } from "@/lib/labels";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Loading, LoadError, Panel, StatusBadge } from "@/components/admin/ui";
+import { InvoiceActions } from "@/components/InvoiceActions";
+
+export const Route = createFileRoute("/_authenticated/admin/orders/$id")({ component: OrderDetails });
+
+function OrderDetails() {
+  const { id } = Route.useParams();
+  const { tr, lang, pick, isAr } = useLang();
+  const queryClient = useQueryClient();
+  const order = useQuery({ queryKey: ["admin", "orders", "one", id], queryFn: () => fetchOrder(id) });
+  const settings = useQuery({ queryKey: ["admin", "settings"], queryFn: fetchSettings });
+  const [notes, setNotes] = useState("");
+  useEffect(() => { if (order.data) setNotes(order.data.admin_notes); }, [order.data]);
+
+  const update = useMutation({
+    mutationFn: async (patch: { status?: string; payment_status?: string; payment_method?: string; admin_notes?: string }) => {
+      const { error } = await supabase.from("orders").update(patch).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      toast.success(tr("Saved", "تم الحفظ"));
+      await queryClient.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: () => toast.error(tr("The change could not be saved.", "تعذر حفظ التغيير.")),
+  });
+
+  const Back = isAr ? ArrowRight : ArrowLeft;
+  const back = <Link to="/admin/orders" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"><Back className="size-4" /> {tr("All orders", "كل الطلبات")}</Link>;
+  if (order.isPending || settings.isPending) return <Loading />;
+  if (order.isError || settings.isError) return <LoadError retry={() => { void order.refetch(); void settings.refetch(); }} />;
+  const o = order.data;
+  if (!o) return <div>{back}<p className="mt-6 text-muted-foreground">{tr("This order does not exist.", "هذا الطلب غير موجود.")}</p></div>;
+  const opt = (map: Parameters<typeof bi>[0], key: string) => tr(bi(map, key).en, bi(map, key).ar);
+
+  return (
+    <>
+      {back}
+      <div className="mt-3 mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl text-primary">{tr("Order", "طلب")} <span dir="ltr">{o.order_number}</span></h1>
+          <p className="mt-1 text-sm text-muted-foreground">{dateTime(o.created_at, lang)} · {tr("Invoice", "الفاتورة")} <span dir="ltr">{o.invoice_number}</span></p>
+        </div>
+        <div className="flex gap-2"><StatusBadge kind="order" value={o.status} /><StatusBadge kind="payment" value={o.payment_status} /></div>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
+          <Panel title="Invoice / الفاتورة" hint={tr("View, download or print the PDF invoice for this order. It always shows the current payment status.", "اعرض أو حمّل أو اطبع فاتورة PDF لهذا الطلب. تُظهر دائمًا حالة الدفع الحالية.")}>
+            <InvoiceActions order={o} settings={settings.data} admin />
+          </Panel>
+
+          <Panel title={tr("Products", "المنتجات")}>
+            <ul className="divide-y divide-border">
+              {o.items.map((item, i) => (
+                <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 py-3">
+                  <div className="h-14 w-14 overflow-hidden rounded-md border border-border bg-secondary">{item.image_url && <img src={item.image_url} alt="" className="h-full w-full object-cover" />}</div>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{pick(item, "name")}</p>
+                    <p className="text-sm text-muted-foreground">{[pick(item, "options"), `${money(item.unit_price, lang)} × ${item.quantity}`].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <span className="font-medium">{money(item.line_total, lang)}</span>
+                </li>
+              ))}
+            </ul>
+            <dl className="ms-auto mt-4 max-w-xs space-y-2 border-t border-border pt-4 text-sm">
+              <div className="flex justify-between"><dt className="text-muted-foreground">{tr("Subtotal", "المجموع الفرعي")}</dt><dd>{money(o.subtotal, lang)}</dd></div>
+              {o.discount_amount > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">{tr("Discount", "الخصم")} {o.discount_code && <span dir="ltr">({o.discount_code})</span>}</dt><dd>−{money(o.discount_amount, lang)}</dd></div>}
+              <div className="flex justify-between"><dt className="text-muted-foreground">{tr("Delivery fee", "رسوم التوصيل")}</dt><dd>{money(o.delivery_fee, lang)}</dd></div>
+              <div className="flex justify-between border-t border-border pt-2 text-lg font-medium text-primary"><dt>{tr("Total", "الإجمالي")}</dt><dd>{money(o.total, lang)}</dd></div>
+            </dl>
+          </Panel>
+
+          <Panel title={tr("Customer and delivery", "العميل والتوصيل")}>
+            <dl className="grid gap-4 text-sm sm:grid-cols-2">
+              <div><dt className="text-muted-foreground">{tr("Name", "الاسم")}</dt><dd className="font-medium">{o.customer_name}</dd></div>
+              <div><dt className="text-muted-foreground">{tr("Phone", "الهاتف")}</dt><dd><a href={`tel:${o.customer_phone.replace(/\s/g, "")}`} className="text-primary underline-offset-4 hover:underline" dir="ltr">{o.customer_phone}</a></dd></div>
+              {o.customer_email && <div><dt className="text-muted-foreground">{tr("Email", "البريد الإلكتروني")}</dt><dd><a href={`mailto:${o.customer_email}`} className="text-primary underline-offset-4 hover:underline">{o.customer_email}</a></dd></div>}
+              <div><dt className="text-muted-foreground">{tr("Delivery area", "منطقة التوصيل")}</dt><dd>{pick(o, "zone_name") || "—"}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-muted-foreground">{tr("Address", "العنوان")}</dt><dd className="whitespace-pre-line">{o.address}</dd></div>
+              {o.notes && <div className="sm:col-span-2"><dt className="text-muted-foreground">{tr("Customer's notes", "ملاحظات العميل")}</dt><dd className="whitespace-pre-line">{o.notes}</dd></div>}
+            </dl>
+          </Panel>
+        </div>
+
+        <div className="space-y-6">
+          <Panel title={tr("Order status", "حالة الطلب")} hint={tr("Cancelling an order puts its products back in stock.", "إلغاء الطلب يعيد منتجاته إلى المخزون.")}>
+            <Select value={o.status} onValueChange={(v) => update.mutate({ status: v })}>
+              <SelectTrigger className="bg-background" aria-label={tr("Order status", "حالة الطلب")}><SelectValue /></SelectTrigger>
+              <SelectContent>{ORDER_STATUSES.map((s) => <SelectItem key={s} value={s}>{opt(STATUS_LABEL, s)}</SelectItem>)}</SelectContent>
+            </Select>
+          </Panel>
+          <Panel title={tr("Payment", "الدفع")} hint={tr("Record how the customer paid and whether the money was received. This appears on the invoice.", "سجّل طريقة دفع العميل وهل تم استلام المبلغ. يظهر ذلك في الفاتورة.")}>
+            <div className="space-y-4">
+              <div>
+                <Label>{tr("Payment method", "طريقة الدفع")}</Label>
+                <Select value={o.payment_method} onValueChange={(v) => update.mutate({ payment_method: v })}>
+                  <SelectTrigger className="mt-1.5 bg-background"><SelectValue /></SelectTrigger>
+                  <SelectContent>{PAYMENT_METHODS.map((s) => <SelectItem key={s} value={s}>{opt(PAYMENT_METHOD_LABEL, s)}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>{tr("Payment status", "حالة الدفع")}</Label>
+                <Select value={o.payment_status} onValueChange={(v) => update.mutate({ payment_status: v })}>
+                  <SelectTrigger className="mt-1.5 bg-background"><SelectValue /></SelectTrigger>
+                  <SelectContent>{PAYMENT_STATUSES.map((s) => <SelectItem key={s} value={s}>{opt(PAYMENT_STATUS_LABEL, s)}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            </div>
+          </Panel>
+          <Panel title={tr("Private notes", "ملاحظات خاصة")} hint={tr("Only you can see these. They are not shown to the customer or on the invoice.", "تظهر لك فقط. لا تظهر للعميل ولا في الفاتورة.")}>
+            <Textarea rows={4} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} className="bg-background" aria-label={tr("Private notes", "ملاحظات خاصة")} />
+            <Button className="mt-3" disabled={update.isPending || notes === o.admin_notes} onClick={() => update.mutate({ admin_notes: notes })}>{tr("Save notes", "حفظ الملاحظات")}</Button>
+          </Panel>
+          <a href={`/order/${o.public_token}`} target="_blank" rel="noreferrer" className="inline-block text-sm text-primary underline-offset-4 hover:underline">{tr("Open the customer's order page", "فتح صفحة الطلب الخاصة بالعميل")}</a>
+        </div>
+      </div>
+    </>
+  );
+}

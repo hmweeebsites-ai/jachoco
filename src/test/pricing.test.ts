@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { computeOrderTotals, type PricingDiscount, type PricingProduct, type PricingZone } from "@/lib/pricing";
+
+const box: PricingProduct = { id: "p1", name_en: "Crunchy", name_ar: "كرانشي", price: 68, stock: 5, is_active: true, options: [], images: [] };
+const zone: PricingZone = { id: "z1", name_en: "Dubai", name_ar: "دبي", fee: 20, free_over: null };
+const now = new Date("2026-12-21T10:00:00Z");
+const code = (over: Partial<PricingDiscount>): PricingDiscount => ({
+  id: "d1", code: "AJ10", kind: "percent", value: 10, min_order: 0, starts_at: null, ends_at: null, max_uses: null, used_count: 0, is_active: true, ...over,
+});
+
+describe("order pricing", () => {
+  it("charges 68 AED per box plus the zone's delivery fee", () => {
+    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 2, choices: [] }], products: [box], zone, now });
+    expect(r).toMatchObject({ ok: true, subtotal: 136, discountAmount: 0, deliveryFee: 20, total: 156 });
+  });
+
+  it("refuses more boxes than are in stock", () => {
+    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 6, choices: [] }], products: [box], zone, now });
+    expect(r).toEqual({ ok: false, error: "OUT_OF_STOCK", productId: "p1" });
+  });
+
+  it("refuses a product the admin has hidden", () => {
+    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 1, choices: [] }], products: [{ ...box, is_active: false }], zone, now });
+    expect(r).toMatchObject({ ok: false, error: "UNAVAILABLE" });
+  });
+
+  it("applies a percentage code to the products, not the delivery fee", () => {
+    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 2, choices: [] }], products: [box], zone, discount: code({}), now });
+    expect(r).toMatchObject({ ok: true, discountAmount: 13.6, deliveryFee: 20, total: 142.4 });
+  });
+
+  it("never lets a fixed code take off more than the products cost", () => {
+    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 1, choices: [] }], products: [box], zone, discount: code({ kind: "fixed", value: 100 }), now });
+    expect(r).toMatchObject({ ok: true, discountAmount: 68, total: 20 });
+  });
+
+  it("ignores an expired code and one below its minimum order", () => {
+    const lines = [{ productId: "p1", quantity: 1, choices: [] }];
+    const expired = computeOrderTotals({ lines, products: [box], zone, discount: code({ ends_at: "2026-12-01T00:00:00Z" }), now });
+    expect(expired).toMatchObject({ ok: true, discountAmount: 0, discountProblem: "EXPIRED", total: 88 });
+    const small = computeOrderTotals({ lines, products: [box], zone, discount: code({ min_order: 100 }), now });
+    expect(small).toMatchObject({ ok: true, discountAmount: 0, discountProblem: "MIN_ORDER" });
+  });
+
+  it("makes delivery free once the order reaches the zone's free-delivery amount", () => {
+    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 3, choices: [] }], products: [box], zone: { ...zone, free_over: 200 }, now });
+    expect(r).toMatchObject({ ok: true, subtotal: 204, deliveryFee: 0, total: 204 });
+  });
+
+  it("adds the price of a chosen option to each box", () => {
+    const withSize: PricingProduct = { ...box, options: [{ name_en: "Size", name_ar: "الحجم", choices: [{ label_en: "Regular", label_ar: "عادي", price_delta: 0 }, { label_en: "Large", label_ar: "كبير", price_delta: 30 }] }] };
+    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 2, choices: [1] }], products: [withSize], zone: null, now });
+    expect(r).toMatchObject({ ok: true, subtotal: 196, total: 196 });
+  });
+});

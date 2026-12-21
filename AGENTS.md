@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Storefront pages read through public server functions in `src/lib/store.functions.ts`; the dashboard under `src/routes/_authenticated/admin*` is browser-only and reads/writes with the signed-in Supabase client, so row-level security is the access check. Why: admin tables have admin-only policies, and this keeps one enforcement point.
+- Order totals are computed only by `computeOrderTotals` in `src/lib/pricing.ts` on the server, and orders are written only by the `create_order` database function. Why: the browser must never set a price, and stock, discount use and the order must change together.
+- Every user-facing string is written with `tr(english, arabic)` from `useLang()`; data has `_en`/`_ar` column pairs read with `pick()`. Why: the whole site is bilingual with RTL.
+- Uploaded pictures live in the private `media` bucket and are served through `/api/public/media/*`. Why: the workspace blocks public buckets.
+- No dark theme; colours come from the brand tokens in `src/styles.css`.

@@ -9,7 +9,9 @@
 @source "../src";
 @import "tw-animate-css";
 
+/* No dark theme: dark: utilities only apply under a .dark class, which is never set. */
 @custom-variant dark (&:is(.dark *));
+
 
 /*
  * Design system definition.
@@ -32,6 +34,14 @@
  */
 
 @theme inline {
+  --font-sans: "Jost", "Tajawal", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cormorant Garamond", "Tajawal", ui-serif, Georgia, serif;
+  --color-cream: var(--cream);
+  --color-burgundy: var(--burgundy);
+  --color-burgundy-deep: var(--burgundy-deep);
+  --color-gold: var(--gold);
+  --color-forest: var(--forest);
+  --color-chocolate: var(--chocolate);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -75,75 +85,48 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: var(--card);
-  --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
-}
+  --radius: 0.375rem;
+  /* AJ Chocolicious brand: cream, burgundy, warm gold, forest green, chocolate brown */
+  --cream: oklch(0.957 0.024 66);
+  --burgundy: oklch(0.31 0.115 19);
+  --burgundy-deep: oklch(0.25 0.095 19);
+  --gold: oklch(0.71 0.135 72);
+  --forest: oklch(0.38 0.068 176);
+  --chocolate: oklch(0.38 0.07 45);
 
-.dark {
-  color-scheme: dark;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
+  --background: var(--cream);
+  --foreground: oklch(0.24 0.05 25);
+  --card: oklch(0.985 0.01 70);
+  --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --primary: var(--burgundy);
+  --primary-foreground: oklch(0.97 0.02 70);
+  --secondary: oklch(0.925 0.03 66);
+  --secondary-foreground: var(--burgundy);
+  --muted: oklch(0.93 0.025 66);
+  --muted-foreground: oklch(0.47 0.045 35);
+  --accent: oklch(0.92 0.04 72);
+  --accent-foreground: var(--burgundy);
+  --destructive: oklch(0.52 0.2 27);
+  --destructive-foreground: oklch(0.98 0.01 70);
+  --border: oklch(0.86 0.035 55);
+  --input: oklch(0.84 0.035 55);
+  --ring: var(--gold);
+  --chart-1: var(--burgundy);
+  --chart-2: var(--gold);
+  --chart-3: var(--forest);
+  --chart-4: var(--chocolate);
+  --chart-5: oklch(0.6 0.1 30);
+  --sidebar: var(--burgundy);
+  --sidebar-foreground: oklch(0.95 0.025 70);
+  --sidebar-primary: var(--gold);
+  --sidebar-primary-foreground: var(--burgundy-deep);
+  --sidebar-accent: oklch(0.38 0.11 19);
+  --sidebar-accent-foreground: oklch(0.97 0.02 70);
+  --sidebar-border: oklch(0.4 0.09 19);
+  --sidebar-ring: var(--gold);
+  --shadow-soft: 0 18px 40px -22px color-mix(in oklab, var(--burgundy) 45%, transparent);
 }
 
 @layer base {
@@ -154,5 +137,90 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
   }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
+  }
+}
+
+@utility shadow-soft {
+  box-shadow: var(--shadow-soft);
+}
+
+@utility wordmark {
+  font-family: var(--font-display);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+
+/* Thin rule with a small diamond, as on the brand sheet */
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--burgundy);
+}
+.ornament::before,
+.ornament::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: color-mix(in oklab, var(--burgundy) 55%, transparent);
+}
+.ornament > span {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--burgundy);
+}
+
+/* Intro animation */
+html[data-intro="seen"] .aj-intro {
+  display: none;
+}
+.aj-intro {
+  animation: aj-intro-out 0.55s ease 3.5s forwards;
+}
+.aj-intro-logo {
+  animation: aj-logo-in 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.aj-intro-cloud {
+  animation: aj-cloud-in 1.2s ease 1s both, aj-cloud-drift 3s ease-in-out 1s infinite alternate;
+}
+.aj-intro-piece {
+  opacity: 0;
+  animation: aj-piece-fall 1.5s cubic-bezier(0.45, 0.05, 0.75, 0.6) both;
+}
+@keyframes aj-logo-in {
+  0% { opacity: 0; clip-path: inset(100% 0 0 0); transform: translateY(14px) scale(0.97); }
+  60% { opacity: 1; }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; }
+}
+@keyframes aj-cloud-in {
+  from { opacity: 0; translate: 0 -18px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes aj-cloud-drift {
+  from { transform: translateX(-6px); }
+  to { transform: translateX(6px); }
+}
+@keyframes aj-piece-fall {
+  0% { opacity: 0; transform: translateY(0) rotate(0deg); }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(46vh) rotate(var(--spin, 120deg)); }
+}
+@keyframes aj-intro-out {
+  to { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aj-intro { animation: aj-intro-out 0.3s ease 0.9s forwards; }
+  .aj-intro-logo, .aj-intro-cloud, .aj-intro-piece { animation: none; }
+  .aj-intro-cloud, .aj-intro-piece { display: none; }
 }

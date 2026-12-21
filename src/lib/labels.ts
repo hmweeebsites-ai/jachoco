@@ -1,0 +1,31 @@
+export type Bi = { en: string; ar: string };
+
+export const ORDER_STATUSES = ["new", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const STATUS_LABEL: Record<string, Bi> = {
+  new: { en: "New", ar: "جديد" },
+  confirmed: { en: "Confirmed", ar: "مؤكد" },
+  preparing: { en: "Preparing", ar: "قيد التحضير" },
+  out_for_delivery: { en: "Out for delivery", ar: "خرج للتوصيل" },
+  delivered: { en: "Delivered", ar: "تم التوصيل" },
+  cancelled: { en: "Cancelled", ar: "ملغي" },
+};
+
+export const PAYMENT_STATUSES = ["unpaid", "paid", "refunded"] as const;
+export const PAYMENT_STATUS_LABEL: Record<string, Bi> = {
+  unpaid: { en: "Unpaid", ar: "غير مدفوع" },
+  paid: { en: "Paid", ar: "مدفوع" },
+  refunded: { en: "Refunded", ar: "مسترد" },
+};
+
+export const PAYMENT_METHODS = ["pending", "cod", "bank_transfer", "online"] as const;
+export const PAYMENT_METHOD_LABEL: Record<string, Bi> = {
+  pending: { en: "To be arranged", ar: "يُحدد لاحقًا" },
+  cod: { en: "Cash on delivery", ar: "الدفع نقدًا عند الاستلام" },
+  bank_transfer: { en: "Bank transfer", ar: "تحويل بنكي" },
+  online: { en: "Online payment", ar: "دفع إلكتروني" },
+};
+
+export function bi(map: Record<string, Bi>, key: string): Bi {
+  return map[key] ?? { en: key, ar: key };
+}

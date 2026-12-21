@@ -15,7 +15,7 @@ export type SiteSettings = {
   };
   story: { active: boolean; title_en: string; title_ar: string; text_en: string; text_ar: string; image_url: string | null };
   promo: { active: boolean; title_en: string; title_ar: string; text_en: string; text_ar: string; image_url: string | null };
-  contact: { phone: string; whatsapp: string; email: string; instagram: string };
+  contact: { phone: string; whatsapp: string; email: string; instagram: string; tiktok: string };
   payment: { cod: boolean; bank_transfer: boolean; bank_details_en: string; bank_details_ar: string };
   invoice: { note_en: string; note_ar: string };
 };
@@ -43,7 +43,13 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     image_url: crunchy.url,
   },
   promo: { active: false, title_en: "", title_ar: "", text_en: "", text_ar: "", image_url: null },
-  contact: { phone: "", whatsapp: "", email: "", instagram: "" },
+  contact: {
+    phone: "",
+    whatsapp: "+971564117004",
+    email: "",
+    instagram: "https://www.instagram.com/reel/Dg7meM-NHkz/?avpt=bnh2ZGlzdjNwN2Vh",
+    tiktok: "https://vt.tiktok.com/ZSGn64ykg/",
+  },
   payment: { cod: false, bank_transfer: false, bank_details_en: "", bank_details_ar: "" },
   invoice: { note_en: "Thank you for choosing AJ Chocolicious.", note_ar: "شكرًا لاختياركم AJ Chocolicious." },
 };
@@ -69,4 +75,19 @@ function merge<T>(base: T, over: unknown): T {
 /** Fills anything the admin has not set yet with the built-in brand defaults. */
 export function resolveSettings(data: unknown): SiteSettings {
   return merge(DEFAULT_SETTINGS, data);
+}
+
+/** The chat link for a WhatsApp number, or null when the number is missing or not a phone number. */
+export function whatsappLink(number: string): string | null {
+  const digits = number.replace(/\D/g, "");
+  return digits.length >= 8 && digits.length <= 15 ? `https://wa.me/${digits}` : null;
+}
+
+/** Accepts a full https link or a plain username; anything else gives null. */
+export function socialLink(value: string, base: string): string | null {
+  const v = value.trim();
+  if (!v) return null;
+  if (/^https:\/\/[^\s<>"']+$/i.test(v)) return v;
+  const name = v.replace(/^@/, "");
+  return /^[A-Za-z0-9._]{1,60}$/.test(name) ? base + name : null;
 }

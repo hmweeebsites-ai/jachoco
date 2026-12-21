@@ -136,9 +136,11 @@ export type Database = {
       }
       order_items: {
         Row: {
+          custom_note: string
           id: string
           image_url: string | null
           line_total: number
+          logo_path: string | null
           name_ar: string
           name_en: string
           options_ar: string
@@ -150,9 +152,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          custom_note?: string
           id?: string
           image_url?: string | null
           line_total: number
+          logo_path?: string | null
           name_ar: string
           name_en: string
           options_ar?: string
@@ -163,9 +167,11 @@ export type Database = {
           unit_price: number
         }
         Update: {
+          custom_note?: string
           id?: string
           image_url?: string | null
           line_total?: number
+          logo_path?: string | null
           name_ar?: string
           name_en?: string
           options_ar?: string
@@ -196,6 +202,7 @@ export type Database = {
         Row: {
           address: string
           admin_notes: string
+          area: string
           created_at: string
           customer_email: string | null
           customer_name: string
@@ -206,6 +213,7 @@ export type Database = {
           id: string
           invoice_number: string
           language: string
+          location_url: string
           notes: string
           order_number: string
           paid_at: string | null
@@ -216,6 +224,7 @@ export type Database = {
           subtotal: number
           total: number
           updated_at: string
+          villa_number: string
           zone_id: string | null
           zone_name_ar: string
           zone_name_en: string
@@ -224,6 +233,7 @@ export type Database = {
         Insert: {
           address: string
           admin_notes?: string
+          area?: string
           created_at?: string
           customer_email?: string | null
           customer_name: string
@@ -234,6 +244,7 @@ export type Database = {
           id?: string
           invoice_number: string
           language?: string
+          location_url?: string
           notes?: string
           order_number: string
           paid_at?: string | null
@@ -244,6 +255,7 @@ export type Database = {
           subtotal: number
           total: number
           updated_at?: string
+          villa_number?: string
           zone_id?: string | null
           zone_name_ar?: string
           zone_name_en?: string
@@ -251,6 +263,7 @@ export type Database = {
         Update: {
           address?: string
           admin_notes?: string
+          area?: string
           created_at?: string
           customer_email?: string | null
           customer_name?: string
@@ -261,6 +274,7 @@ export type Database = {
           id?: string
           invoice_number?: string
           language?: string
+          location_url?: string
           notes?: string
           order_number?: string
           paid_at?: string | null
@@ -271,6 +285,7 @@ export type Database = {
           subtotal?: number
           total?: number
           updated_at?: string
+          villa_number?: string
           zone_id?: string | null
           zone_name_ar?: string
           zone_name_en?: string
@@ -287,6 +302,7 @@ export type Database = {
       }
       products: {
         Row: {
+          allows_logo: boolean
           category_id: string | null
           compare_at_price: number | null
           created_at: string
@@ -308,6 +324,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          allows_logo?: boolean
           category_id?: string | null
           compare_at_price?: number | null
           created_at?: string
@@ -328,6 +345,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          allows_logo?: boolean
           category_id?: string | null
           compare_at_price?: number | null
           created_at?: string

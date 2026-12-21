@@ -6,7 +6,10 @@ import pattern from "@/assets/cacao-leaves-pattern.webp.asset.json";
 import { storeQuery } from "@/lib/store.queries";
 import { useLang } from "@/lib/i18n";
 import { useCart } from "@/lib/cart";
+import { socialLink, whatsappLink } from "@/lib/settings";
 import { Logo } from "./Logo";
+import { Mascot } from "./Mascot";
+import { TikTokIcon, WhatsAppIcon } from "./SocialIcons";
 
 export function LangSwitch({ className }: { className?: string }) {
   const { lang, setLang } = useLang();
@@ -30,6 +33,9 @@ export function StoreLayout({ children }: { children: ReactNode }) {
   const { settings, categories } = data;
   const announcement = tr(settings.announcement.en, settings.announcement.ar);
   const contact = settings.contact;
+  const whatsapp = whatsappLink(contact.whatsapp);
+  const instagram = socialLink(contact.instagram, "https://instagram.com/");
+  const tiktok = socialLink(contact.tiktok, "https://www.tiktok.com/@");
 
   const navLinks = (
     <>
@@ -124,14 +130,28 @@ export function StoreLayout({ children }: { children: ReactNode }) {
                   </a>
                 </li>
               )}
-              {contact.instagram && (
+              {whatsapp && (
                 <li>
-                  <a href={`https://instagram.com/${encodeURIComponent(contact.instagram.replace(/^@/, ""))}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:text-gold">
-                    <Instagram className="size-4" /> <span dir="ltr">@{contact.instagram.replace(/^@/, "")}</span>
+                  <a href={whatsapp} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:text-gold">
+                    <WhatsAppIcon className="size-4" /> {tr("WhatsApp", "واتساب")}
                   </a>
                 </li>
               )}
-              {!contact.phone && !contact.email && !contact.instagram && <li className="text-primary-foreground/60">{tr("Made with care in the UAE.", "صُنع بعناية في الإمارات.")}</li>}
+              {instagram && (
+                <li>
+                  <a href={instagram} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:text-gold">
+                    <Instagram className="size-4" /> {tr("Instagram", "إنستغرام")}
+                  </a>
+                </li>
+              )}
+              {tiktok && (
+                <li>
+                  <a href={tiktok} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:text-gold">
+                    <TikTokIcon className="size-4" /> {tr("TikTok", "تيك توك")}
+                  </a>
+                </li>
+              )}
+              {!contact.phone && !contact.email && !whatsapp && !instagram && !tiktok && <li className="text-primary-foreground/60">{tr("Made with care in the UAE.", "صُنع بعناية في الإمارات.")}</li>}
             </ul>
           </div>
         </div>
@@ -139,6 +159,19 @@ export function StoreLayout({ children }: { children: ReactNode }) {
           © {new Date().getFullYear()} AJ Chocolicious
         </div>
       </footer>
+
+      <Mascot />
+      {whatsapp && (
+        <a
+          href={whatsapp}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={tr("Chat with us on WhatsApp", "تواصلوا معنا عبر واتساب")}
+          className="fixed bottom-4 end-4 z-30 flex size-14 items-center justify-center rounded-full bg-forest text-cream shadow-soft transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        >
+          <WhatsAppIcon className="size-7" />
+        </a>
+      )}
     </div>
   );
 }

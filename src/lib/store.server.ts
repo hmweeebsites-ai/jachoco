@@ -30,7 +30,7 @@ export async function loadStoreData(): Promise<StoreData> {
     sb.from("categories").select("id, slug, name_en, name_ar, description_en, description_ar, image_url").eq("is_active", true).order("sort_order").order("id"),
     sb
       .from("products")
-      .select("id, category_id, slug, name_en, name_ar, description_en, description_ar, price, compare_at_price, stock, images, options, is_featured")
+      .select("id, category_id, slug, name_en, name_ar, description_en, description_ar, price, compare_at_price, stock, images, options, is_featured, allows_logo")
       .eq("is_active", true)
       .order("sort_order")
       .order("id"),
@@ -58,7 +58,7 @@ export type CheckoutInput = {
 async function priceOrder(input: CheckoutInput) {
   const ids = [...new Set(input.lines.map((l) => l.productId))];
   const [products, zones, discount] = await Promise.all([
-    supabaseAdmin.from("products").select("id, name_en, name_ar, price, stock, is_active, options, images").in("id", ids),
+    supabaseAdmin.from("products").select("id, name_en, name_ar, price, stock, is_active, options, images, allows_logo").in("id", ids),
     supabaseAdmin.from("delivery_zones").select("id, name_en, name_ar, fee, free_over").eq("is_active", true),
     input.code
       ? supabaseAdmin.from("discounts").select("*").eq("code", input.code.trim().toUpperCase()).maybeSingle()
@@ -95,6 +95,9 @@ export type PlaceOrderInput = CheckoutInput & {
   name: string;
   phone: string;
   email: string | null;
+  area: string;
+  villa: string;
+  locationUrl: string;
   address: string;
   notes: string;
   paymentMethod: "pending" | "cod" | "bank_transfer";
@@ -121,6 +124,9 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     zone_id: zone?.id ?? "",
     zone_name_en: zone?.name_en ?? "",
     zone_name_ar: zone?.name_ar ?? "",
+    area: input.area,
+    villa_number: input.villa,
+    location_url: input.locationUrl,
     address: input.address,
     notes: input.notes,
     payment_method: input.paymentMethod,
@@ -150,7 +156,7 @@ export async function loadOrderByToken(token: string): Promise<{ order: OrderVie
   const { data, error } = await supabaseAdmin
     .from("orders")
     .select(
-      "order_number, invoice_number, public_token, status, payment_method, payment_status, customer_name, customer_phone, customer_email, zone_name_en, zone_name_ar, address, notes, subtotal, discount_code, discount_amount, delivery_fee, total, created_at, order_items(name_en, name_ar, options_en, options_ar, image_url, unit_price, quantity, line_total)",
+      "order_number, invoice_number, public_token, status, payment_method, payment_status, customer_name, customer_phone, customer_email, zone_name_en, zone_name_ar, area, villa_number, location_url, address, notes, subtotal, discount_code, discount_amount, delivery_fee, total, created_at, order_items(name_en, name_ar, options_en, options_ar, image_url, unit_price, quantity, line_total, logo_path, custom_note)",
     )
     .eq("public_token", token)
     .maybeSingle();
@@ -205,4 +211,31 @@ export async function createOwner(password: string): Promise<{ ok: true } | { ok
 
 export async function downloadMedia(path: string) {
   return supabaseAdmin.storage.from("media").download(path);
+}
+
+const LOGO_KINDS: { ext: string; type: string; test: (b: Uint8Array) => boolean }[] = [
+  { ext: "png", type: "image/png", test: (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 },
+  { ext: "jpg", type: "image/jpeg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  { ext: "webp", type: "image/webp", test: (b) => b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50 },
+  { ext: "pdf", type: "application/pdf", test: (b) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 },
+];
+
+export type LogoUploadResult = { ok: true; path: string } | { ok: false; error: "TYPE" | "SIZE" | "FAILED" };
+
+/**
+ * Stores a logo a customer attaches to a custom tray. The file type is decided from the file's own
+ * first bytes, never from its name, and the file is kept in a folder only the admin can open.
+ */
+export async function saveCustomerLogo(file: File, maxBytes: number): Promise<LogoUploadResult> {
+  if (file.size === 0 || file.size > maxBytes) return { ok: false, error: "SIZE" };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const kind = LOGO_KINDS.find((k) => k.test(bytes));
+  if (!kind) return { ok: false, error: "TYPE" };
+  const path = `customer-logos/${crypto.randomUUID()}.${kind.ext}`;
+  const { error } = await supabaseAdmin.storage.from("media").upload(path, bytes, { contentType: kind.type });
+  if (error) {
+    console.error("saveCustomerLogo failed", error);
+    return { ok: false, error: "FAILED" };
+  }
+  return { ok: true, path };
 }

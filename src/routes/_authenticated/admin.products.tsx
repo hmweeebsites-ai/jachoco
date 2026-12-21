@@ -31,9 +31,9 @@ type Draft = {
   id: string | null;
   name_en: string; name_ar: string; description_en: string; description_ar: string;
   category_id: string; price: string; compare_at_price: string; stock: string; low_stock_threshold: string;
-  is_active: boolean; is_featured: boolean; images: string[]; options: OptionGroup[];
+  is_active: boolean; is_featured: boolean; allows_logo: boolean; images: string[]; options: OptionGroup[];
 };
-const emptyDraft: Draft = { id: null, name_en: "", name_ar: "", description_en: "", description_ar: "", category_id: "none", price: "", compare_at_price: "", stock: "0", low_stock_threshold: "5", is_active: true, is_featured: false, images: [], options: [] };
+const emptyDraft: Draft = { id: null, name_en: "", name_ar: "", description_en: "", description_ar: "", category_id: "none", price: "", compare_at_price: "", stock: "0", low_stock_threshold: "5", is_active: true, is_featured: false, allows_logo: false, images: [], options: [] };
 
 function Products() {
   const { tr, lang, pick } = useLang();
@@ -90,7 +90,7 @@ function Products() {
     setDraft({
       id: p.id, name_en: p.name_en, name_ar: p.name_ar, description_en: p.description_en, description_ar: p.description_ar,
       category_id: p.category_id ?? "none", price: String(p.price), compare_at_price: p.compare_at_price === null ? "" : String(p.compare_at_price),
-      stock: String(p.stock), low_stock_threshold: String(p.low_stock_threshold), is_active: p.is_active, is_featured: p.is_featured,
+      stock: String(p.stock), low_stock_threshold: String(p.low_stock_threshold), is_active: p.is_active, is_featured: p.is_featured, allows_logo: p.allows_logo,
       images: asImages(p.images), options: asOptions(p.options),
     });
 
@@ -199,7 +199,7 @@ function ProductDialog({ draft, setDraft, categories, onSaved }: { draft: Draft;
         category_id: draft.category_id === "none" ? null : draft.category_id, price,
         compare_at_price: draft.compare_at_price.trim() ? Math.max(0, Number(draft.compare_at_price) || 0) : null,
         stock: Math.max(0, Math.round(Number(draft.stock) || 0)), low_stock_threshold: Math.max(0, Math.round(Number(draft.low_stock_threshold) || 0)),
-        is_active: draft.is_active, is_featured: draft.is_featured, images: draft.images as NonNullable<Json>,
+        is_active: draft.is_active, is_featured: draft.is_featured, allows_logo: draft.allows_logo, images: draft.images as NonNullable<Json>,
         options: draft.options.map((g) => ({ ...g, choices: g.choices.filter((c) => c.label_en.trim() || c.label_ar.trim()) })).filter((g) => g.choices.length > 0) as unknown as NonNullable<Json>,
       };
       const result = draft.id
@@ -256,6 +256,7 @@ function ProductDialog({ draft, setDraft, categories, onSaved }: { draft: Draft;
           <div className="flex flex-wrap gap-6">
             <label className="flex items-center gap-2 text-sm"><Switch checked={draft.is_active} onCheckedChange={(v) => set({ is_active: v })} /> {tr("Visible in the store", "ظاهر في المتجر")}</label>
             <label className="flex items-center gap-2 text-sm"><Switch checked={draft.is_featured} onCheckedChange={(v) => set({ is_featured: v })} /> {tr("Show on the homepage", "عرض في الصفحة الرئيسية")}</label>
+            <label className="flex items-center gap-2 text-sm"><Switch checked={draft.allows_logo} onCheckedChange={(v) => set({ allows_logo: v })} /> {tr("Custom tray: customer can upload a logo and add special requests", "صينية خاصة: يمكن للعميل رفع شعاره وإضافة طلبات خاصة")}</label>
           </div>
 
           <div>

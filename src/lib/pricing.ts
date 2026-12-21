@@ -12,6 +12,8 @@ export type PricingProduct = {
   is_active: boolean;
   options: OptionGroup[];
   images: string[];
+  /** Custom tray product: the customer may attach a logo and special requests. */
+  allows_logo?: boolean | undefined;
 };
 export type PricingZone = { id: string; name_en: string; name_ar: string; fee: number; free_over: number | null };
 export type PricingDiscount = {
@@ -26,7 +28,17 @@ export type PricingDiscount = {
   used_count: number;
   is_active: boolean;
 };
-export type CartLine = { productId: string; quantity: number; choices: number[] };
+export type CartLine = {
+  productId: string;
+  quantity: number;
+  choices: number[];
+  /** Where the customer's uploaded logo is stored (custom tray products only). */
+  logoPath?: string | null | undefined;
+  /** The uploaded file's own name, shown back to the customer. Never sent with the order. */
+  logoName?: string | null | undefined;
+  /** Special requests for this product (custom tray products only). */
+  note?: string | undefined;
+};
 
 export type PricedItem = {
   product_id: string;
@@ -38,6 +50,8 @@ export type PricedItem = {
   unit_price: number;
   quantity: number;
   line_total: number;
+  logo_path: string;
+  custom_note: string;
 };
 
 export type DiscountProblem = "NOT_FOUND" | "INACTIVE" | "NOT_STARTED" | "EXPIRED" | "USED_UP" | "MIN_ORDER";
@@ -107,6 +121,9 @@ export function computeOrderTotals(input: {
       unit_price: unit,
       quantity: line.quantity,
       line_total: round2(unit * line.quantity),
+      // A logo or request is kept only for products the admin marked as custom trays.
+      logo_path: product.allows_logo ? (line.logoPath ?? "") : "",
+      custom_note: product.allows_logo ? (line.note ?? "").trim() : "",
     });
   }
 

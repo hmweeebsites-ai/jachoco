@@ -1,9 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CartLine } from "./pricing";
+import { LOGO_PATH } from "./checkout-schema";
 
 const STORAGE_KEY = "aj_cart_v1";
 
-export const lineKey = (line: Pick<CartLine, "productId" | "choices">) => `${line.productId}:${line.choices.join("-")}`;
+/** Two lines are the same product only when their choices, logo and special request all match. */
+export const lineKey = (line: Pick<CartLine, "productId" | "choices" | "logoPath" | "note">) =>
+  `${line.productId}:${line.choices.join("-")}:${line.logoPath ?? ""}:${line.note ?? ""}`;
 
 type CartContext = {
   lines: CartLine[];
@@ -24,7 +27,13 @@ function readSaved(): CartLine[] {
     if (!Array.isArray(raw)) return [];
     return raw
       .filter((l): l is CartLine => typeof l === "object" && l !== null && typeof (l as CartLine).productId === "string" && Array.isArray((l as CartLine).choices))
-      .map((l) => ({ productId: l.productId, quantity: Math.min(Math.max(Math.round(Number(l.quantity)) || 1, 1), 99), choices: l.choices.map((c) => Number(c) || 0) }));
+      .map((l) => ({
+        productId: l.productId,
+        quantity: Math.min(Math.max(Math.round(Number(l.quantity)) || 1, 1), 99),
+        choices: l.choices.map((c) => Number(c) || 0),
+        ...(typeof l.logoPath === "string" && LOGO_PATH.test(l.logoPath) ? { logoPath: l.logoPath, logoName: typeof l.logoName === "string" ? l.logoName.slice(0, 120) : null } : {}),
+        ...(typeof l.note === "string" && l.note.trim() ? { note: l.note.slice(0, 500) } : {}),
+      }));
   } catch {
     return [];
   }

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchOrder, fetchSettings } from "@/lib/admin";
+import { customerLogoLink, fetchOrder, fetchSettings } from "@/lib/admin";
 import { useLang } from "@/lib/i18n";
 import { dateTime, money } from "@/lib/format";
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_METHOD_LABEL, PAYMENT_STATUSES, PAYMENT_STATUS_LABEL, STATUS_LABEL, bi } from "@/lib/labels";
@@ -66,11 +66,15 @@ function OrderDetails() {
           <Panel title={tr("Products", "المنتجات")}>
             <ul className="divide-y divide-border">
               {o.items.map((item, i) => (
-                <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 py-3">
+                <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-4 py-3">
                   <div className="h-14 w-14 overflow-hidden rounded-md border border-border bg-secondary">{item.image_url && <img src={item.image_url} alt="" className="h-full w-full object-cover" />}</div>
                   <div className="min-w-0">
                     <p className="truncate font-medium">{pick(item, "name")}</p>
                     <p className="text-sm text-muted-foreground">{[pick(item, "options"), `${money(item.unit_price, lang)} × ${item.quantity}`].filter(Boolean).join(" · ")}</p>
+                    {item.custom_note && (
+                      <p className="mt-2 rounded-md bg-accent px-3 py-2 text-sm whitespace-pre-line"><span className="font-medium">{tr("Special requests", "طلبات خاصة")}:</span> {item.custom_note}</p>
+                    )}
+                    {item.logo_path && <CustomerLogo path={item.logo_path} />}
                   </div>
                   <span className="font-medium">{money(item.line_total, lang)}</span>
                 </li>
@@ -89,8 +93,18 @@ function OrderDetails() {
               <div><dt className="text-muted-foreground">{tr("Name", "الاسم")}</dt><dd className="font-medium">{o.customer_name}</dd></div>
               <div><dt className="text-muted-foreground">{tr("Phone", "الهاتف")}</dt><dd><a href={`tel:${o.customer_phone.replace(/\s/g, "")}`} className="text-primary underline-offset-4 hover:underline" dir="ltr">{o.customer_phone}</a></dd></div>
               {o.customer_email && <div><dt className="text-muted-foreground">{tr("Email", "البريد الإلكتروني")}</dt><dd><a href={`mailto:${o.customer_email}`} className="text-primary underline-offset-4 hover:underline">{o.customer_email}</a></dd></div>}
-              <div><dt className="text-muted-foreground">{tr("Delivery area", "منطقة التوصيل")}</dt><dd>{pick(o, "zone_name") || "—"}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-muted-foreground">{tr("Address", "العنوان")}</dt><dd className="whitespace-pre-line">{o.address}</dd></div>
+              <div><dt className="text-muted-foreground">{tr("City / emirate", "المدينة / الإمارة")}</dt><dd>{pick(o, "zone_name") || "—"}</dd></div>
+              <div><dt className="text-muted-foreground">{tr("Area", "المنطقة")}</dt><dd>{o.area || "—"}</dd></div>
+              <div><dt className="text-muted-foreground">{tr("Villa number", "رقم الفيلا")}</dt><dd>{o.villa_number || "—"}</dd></div>
+              <div className="sm:col-span-2">
+                <dt className="text-muted-foreground">{tr("Delivery location", "موقع التوصيل")}</dt>
+                <dd>
+                  {/^https?:\/\//i.test(o.location_url) ? (
+                    <a href={o.location_url} target="_blank" rel="noreferrer" className="break-all text-primary underline-offset-4 hover:underline" dir="ltr">{o.location_url}</a>
+                  ) : "—"}
+                </dd>
+              </div>
+              {o.address && <div className="sm:col-span-2"><dt className="text-muted-foreground">{tr("Street, landmark or directions", "الشارع أو علامة مميزة أو إرشادات")}</dt><dd className="whitespace-pre-line">{o.address}</dd></div>}
               {o.notes && <div className="sm:col-span-2"><dt className="text-muted-foreground">{tr("Customer's notes", "ملاحظات العميل")}</dt><dd className="whitespace-pre-line">{o.notes}</dd></div>}
             </dl>
           </Panel>
@@ -129,5 +143,29 @@ function OrderDetails() {
         </div>
       </div>
     </>
+  );
+}
+
+/** The logo a customer uploaded with a custom tray. The link is made only when the admin asks for it. */
+function CustomerLogo({ path }: { path: string }) {
+  const { tr } = useLang();
+  const link = useQuery({ queryKey: ["admin", "customer-logo", path], queryFn: () => customerLogoLink(path), staleTime: 30 * 60_000 });
+  const isImage = !path.endsWith(".pdf");
+  if (link.isPending) return <p className="mt-2 text-sm text-muted-foreground">{tr("Loading the customer's logo…", "جارٍ تحميل شعار العميل…")}</p>;
+  if (link.isError) {
+    return (
+      <p className="mt-2 text-sm text-destructive">
+        {tr("The customer's logo could not be opened.", "تعذر فتح شعار العميل.")}{" "}
+        <button type="button" className="underline underline-offset-4" onClick={() => void link.refetch()}>{tr("Try again", "حاول مرة أخرى")}</button>
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-3">
+      {isImage && <img src={link.data} alt={tr("Customer's logo", "شعار العميل")} className="h-20 w-20 rounded-md border border-border bg-white object-contain p-1" />}
+      <a href={link.data} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline">
+        <Paperclip className="size-4" /> {tr("Open the customer's logo", "فتح شعار العميل")}
+      </a>
+    </div>
   );
 }

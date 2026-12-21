@@ -17,6 +17,7 @@ export type StoreProduct = {
   images: string[];
   options: OptionGroup[];
   is_featured: boolean;
+  allows_logo: boolean;
 };
 export type StoreZone = { id: string; name_en: string; name_ar: string; fee: number; free_over: number | null };
 export type StoreData = { settings: SiteSettings; categories: StoreCategory[]; products: StoreProduct[]; zones: StoreZone[] };
@@ -52,6 +53,9 @@ export type OrderView = {
   customer_email: string | null;
   zone_name_en: string;
   zone_name_ar: string;
+  area: string;
+  villa_number: string;
+  location_url: string;
   address: string;
   notes: string;
   subtotal: number;
@@ -69,5 +73,7 @@ export type OrderView = {
     unit_price: number;
     quantity: number;
     line_total: number;
+    logo_path: string | null;
+    custom_note: string;
   }[];
 };

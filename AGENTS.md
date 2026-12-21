@@ -36,3 +36,4 @@ use the editor.
 - Every user-facing string is written with `tr(english, arabic)` from `useLang()`; data has `_en`/`_ar` column pairs read with `pick()`. Why: the whole site is bilingual with RTL.
 - Uploaded pictures live in the private `media` bucket and are served through `/api/public/media/*`. Why: the workspace blocks public buckets.
 - No dark theme; colours come from the brand tokens in `src/styles.css`.
+- Files a customer uploads (tray logos) go through the `uploadCustomerLogo` server function into `media/customer-logos/`, are type-checked by their first bytes, are never served by `/api/public/media/*`, and are opened by the admin through a signed link. Why: visitors have no storage access and customer files are private.

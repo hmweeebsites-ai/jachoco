@@ -7,6 +7,7 @@ import { lineKey, useCart } from "@/lib/cart";
 import { unitPrice } from "@/lib/pricing";
 import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { BEAR_URL } from "@/components/store/Mascot";
 import { SectionTitle, StoreLayout } from "@/components/store/StoreLayout";
 
 export const Route = createFileRoute("/cart")({
@@ -44,6 +45,7 @@ function CartPage() {
           <p className="mt-12 text-center text-muted-foreground">{tr("Loading your cart…", "جارٍ تحميل السلة…")}</p>
         ) : rows.length === 0 ? (
           <div className="mt-12 text-center">
+            <img src={BEAR_URL} alt="" width={446} height={480} className="mx-auto mb-5 h-28 w-auto" />
             <p className="text-muted-foreground">{tr("Your cart is empty.", "سلتك فارغة.")}</p>
             <Button asChild className="mt-6">
               <Link to="/shop">{tr("Browse the shop", "تصفّح المتجر")}</Link>
@@ -69,6 +71,10 @@ function CartPage() {
                     <div className="min-w-0">
                       <h2 className="truncate text-xl text-foreground">{pick(product, "name")}</h2>
                       {options && <p className="text-sm text-muted-foreground">{options}</p>}
+                      {product.allows_logo && line.logoPath && (
+                        <p className="truncate text-sm text-muted-foreground">{tr("Your logo", "شعارك")}: <span dir="ltr">{line.logoName ?? tr("attached", "مرفق")}</span></p>
+                      )}
+                      {product.allows_logo && line.note && <p className="text-sm whitespace-pre-line text-muted-foreground">{tr("Special requests", "طلبات خاصة")}: {line.note}</p>}
                       <p className="mt-1 text-sm text-muted-foreground">{money(unit, lang)}</p>
                       {line.quantity > product.stock && (
                         <p className="mt-1 text-sm text-destructive">

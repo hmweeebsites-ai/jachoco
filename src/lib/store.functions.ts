@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { createOwner, loadOrderByToken, loadStoreData, ownerExists, placeOrder, quoteOrder } from "./store.server";
+import { createOwner, loadOrderByToken, loadStoreData, ownerExists, placeOrder, quoteOrder, saveCustomerLogo } from "./store.server";
 import { MIN_PASSWORD_LENGTH } from "./owner";
-import { checkoutSchema, orderSchema } from "./checkout-schema";
+import { LOGO_MAX_BYTES, checkoutSchema, orderSchema } from "./checkout-schema";
 
 export const getStoreData = createServerFn({ method: "GET" }).handler(async () => loadStoreData());
 
@@ -23,3 +23,13 @@ export const getOwnerExists = createServerFn({ method: "GET" }).handler(async ()
 export const setupOwner = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ password: z.string().min(MIN_PASSWORD_LENGTH).max(72) }).parse(d))
   .handler(async ({ data }) => createOwner(data.password));
+
+/** A customer attaches their logo to a custom tray before ordering. */
+export const uploadCustomerLogo = createServerFn({ method: "POST" })
+  .inputValidator((d) => {
+    if (!(d instanceof FormData)) throw new Error("Invalid upload");
+    const file = d.get("file");
+    if (!(file instanceof File)) throw new Error("Invalid upload");
+    return { file };
+  })
+  .handler(async ({ data }) => saveCustomerLogo(data.file, LOGO_MAX_BYTES));

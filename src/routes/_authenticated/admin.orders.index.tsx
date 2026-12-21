@@ -69,7 +69,7 @@ function Orders() {
   async function exportCsv() {
     setExporting(true);
     try {
-      type Row = { order_number: string; invoice_number: string; created_at: string; customer_name: string; customer_phone: string; customer_email: string | null; zone_name_en: string; address: string; status: string; payment_method: string; payment_status: string; subtotal: number; discount_code: string | null; discount_amount: number; delivery_fee: number; total: number };
+      type Row = { order_number: string; invoice_number: string; created_at: string; customer_name: string; customer_phone: string; customer_email: string | null; zone_name_en: string; area: string; villa_number: string; location_url: string; address: string; status: string; payment_method: string; payment_status: string; subtotal: number; discount_code: string | null; discount_amount: number; delivery_fee: number; total: number };
       const all: Row[] = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await filtered("order_number, invoice_number, created_at, customer_name, customer_phone, customer_email, zone_name_en, address, status, payment_method, payment_status, subtotal, discount_code, discount_amount, delivery_fee, total").range(from, from + 999);
@@ -80,8 +80,8 @@ function Orders() {
       }
       downloadCsv(
         "orders.csv",
-        ["Order", "Invoice", "Date", "Customer", "Phone", "Email", "Area", "Address", "Status", "Payment method", "Payment status", "Subtotal", "Discount code", "Discount", "Delivery", "Total"],
-        all.map((o) => [o.order_number, o.invoice_number, dateTime(o.created_at, "en"), o.customer_name, o.customer_phone, o.customer_email, o.zone_name_en, o.address, bi(STATUS_LABEL, o.status).en, bi(PAYMENT_METHOD_LABEL, o.payment_method).en, bi(PAYMENT_STATUS_LABEL, o.payment_status).en, o.subtotal, o.discount_code, o.discount_amount, o.delivery_fee, o.total]),
+        ["Order", "Invoice", "Date", "Customer", "Phone", "Email", "City / emirate", "Area", "Villa number", "Location", "Address", "Status", "Payment method", "Payment status", "Subtotal", "Discount code", "Discount", "Delivery", "Total"],
+        all.map((o) => [o.order_number, o.invoice_number, dateTime(o.created_at, "en"), o.customer_name, o.customer_phone, o.customer_email, o.zone_name_en, o.area, o.villa_number, o.location_url, o.address, bi(STATUS_LABEL, o.status).en, bi(PAYMENT_METHOD_LABEL, o.payment_method).en, bi(PAYMENT_STATUS_LABEL, o.payment_status).en, o.subtotal, o.discount_code, o.discount_amount, o.delivery_fee, o.total]),
       );
     } catch {
       toast.error(tr("The export failed. Please try again.", "فشل التصدير. حاول مرة أخرى."));

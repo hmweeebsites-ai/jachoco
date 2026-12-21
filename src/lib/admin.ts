@@ -53,14 +53,14 @@ export async function fetchOverview(): Promise<Overview> {
 }
 
 export const ORDER_COLUMNS =
-  "id, order_number, invoice_number, public_token, status, payment_method, payment_status, customer_name, customer_phone, customer_email, zone_name_en, zone_name_ar, address, notes, admin_notes, subtotal, discount_code, discount_amount, delivery_fee, total, created_at";
+  "id, order_number, invoice_number, public_token, status, payment_method, payment_status, customer_name, customer_phone, customer_email, zone_name_en, zone_name_ar, area, villa_number, location_url, address, notes, admin_notes, subtotal, discount_code, discount_amount, delivery_fee, total, created_at";
 
 export type AdminOrder = OrderView & { id: string; admin_notes: string };
 
 export async function fetchOrder(id: string): Promise<AdminOrder | null> {
   const { data, error } = await supabase
     .from("orders")
-    .select(`${ORDER_COLUMNS}, order_items(name_en, name_ar, options_en, options_ar, image_url, unit_price, quantity, line_total)`)
+    .select(`${ORDER_COLUMNS}, order_items(name_en, name_ar, options_en, options_ar, image_url, unit_price, quantity, line_total, logo_path, custom_note)`)
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
@@ -72,4 +72,11 @@ export async function fetchOrder(id: string): Promise<AdminOrder | null> {
 /** Removes characters that would break a search filter. */
 export function cleanSearch(q: string): string {
   return q.replace(/[,()%*\\"']/g, " ").trim().slice(0, 60);
+}
+
+/** A short-lived link to a logo a customer uploaded with a custom tray order. Only the admin can make one. */
+export async function customerLogoLink(path: string): Promise<string> {
+  const { data, error } = await supabase.storage.from("media").createSignedUrl(path, 3600);
+  if (error || !data) throw error ?? new Error("No link");
+  return data.signedUrl;
 }

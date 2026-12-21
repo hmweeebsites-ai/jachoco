@@ -8,6 +8,7 @@ import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, STATUS_LABEL, bi } from "@/
 import { Button } from "@/components/ui/button";
 import { StoreLayout, Ornament } from "@/components/store/StoreLayout";
 import { InvoiceActions } from "@/components/InvoiceActions";
+import { BEAR_URL } from "@/components/store/Mascot";
 
 export const Route = createFileRoute("/order/$token")({
   loader: async ({ context, params }) => {
@@ -62,6 +63,7 @@ function OrderPage() {
     <StoreLayout>
       <section className="mx-auto max-w-3xl px-4 py-12">
         <div className="text-center">
+          <img src={BEAR_URL} alt="" width={446} height={480} className="aj-bear mx-auto mb-4 h-28 w-auto" />
           <CheckCircle2 className="mx-auto size-12 text-forest" />
           <h1 className="mt-4 text-4xl text-primary">{tr("Thank you for your order", "شكرًا لطلبكم")}</h1>
           <Ornament className="mt-4" />
@@ -84,7 +86,12 @@ function OrderPage() {
             <div className="sm:col-span-2">
               <dt className="text-muted-foreground">{tr("Delivery to", "التوصيل إلى")}</dt>
               <dd>{order.customer_name} · <span dir="ltr">{order.customer_phone}</span></dd>
-              <dd className="whitespace-pre-line">{[pick(order, "zone_name"), order.address].filter(Boolean).join(lang === "ar" ? "، " : ", ")}</dd>
+              <dd className="whitespace-pre-line">
+                {[pick(order, "zone_name"), order.area, order.villa_number && `${tr("Villa", "فيلا")} ${order.villa_number}`, order.address].filter(Boolean).join(lang === "ar" ? "، " : ", ")}
+              </dd>
+              {/^https?:\/\//i.test(order.location_url) && (
+                <dd><a href={order.location_url} target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">{tr("Open delivery location", "فتح موقع التوصيل")}</a></dd>
+              )}
             </div>
           </dl>
           {order.payment_method === "bank_transfer" && order.payment_status === "unpaid" && pick(settings.payment, "bank_details") && (
@@ -103,6 +110,8 @@ function OrderPage() {
                 <div className="min-w-0">
                   <p className="truncate text-lg">{pick(item, "name")}</p>
                   <p className="text-sm text-muted-foreground">{[pick(item, "options"), `${money(item.unit_price, lang)} × ${item.quantity}`].filter(Boolean).join(" · ")}</p>
+                  {item.logo_path && <p className="text-sm text-forest">{tr("Your logo is attached", "شعارك مرفق")}</p>}
+                  {item.custom_note && <p className="text-sm whitespace-pre-line text-muted-foreground">{tr("Special requests", "طلبات خاصة")}: {item.custom_note}</p>}
                 </div>
                 <span className="font-medium">{money(item.line_total, lang)}</span>
               </li>

@@ -1,14 +1,20 @@
 import { useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Minus, Plus } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { FileCheck2, Loader2, Minus, Plus, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { storeQuery } from "@/lib/store.queries";
 import { useLang } from "@/lib/i18n";
 import { useCart } from "@/lib/cart";
 import { unitPrice } from "@/lib/pricing";
 import { money } from "@/lib/format";
+import { uploadCustomerLogo } from "@/lib/store.functions";
+import { LOGO_MAX_BYTES } from "@/lib/checkout-schema";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { StoreLayout } from "@/components/store/StoreLayout";
 
 export const Route = createFileRoute("/product/$slug")({
@@ -59,6 +65,31 @@ function ProductPage() {
   const [imageIndex, setImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [choices, setChoices] = useState<number[]>([]);
+  const [logo, setLogo] = useState<{ path: string; name: string } | null>(null);
+  const [note, setNote] = useState("");
+  const sendLogo = useServerFn(uploadCustomerLogo);
+  const uploadLogo = useMutation({
+    mutationFn: async (file: File) => {
+      if (file.size > LOGO_MAX_BYTES) return { result: { ok: false as const, error: "SIZE" as const }, name: file.name };
+      const body = new FormData();
+      body.append("file", file);
+      return { result: await sendLogo({ data: body }), name: file.name };
+    },
+    onSuccess: ({ result, name: fileName }) => {
+      if (result.ok) {
+        setLogo({ path: result.path, name: fileName });
+        return;
+      }
+      const text =
+        result.error === "SIZE"
+          ? tr("The file is too large. Please choose one under 5 MB.", "الملف كبير جدًا. يرجى اختيار ملف أقل من 5 ميغابايت.")
+          : result.error === "TYPE"
+            ? tr("Please upload a PNG, JPG, WEBP or PDF file.", "يرجى رفع ملف بصيغة PNG أو JPG أو WEBP أو PDF.")
+            : tr("The logo could not be uploaded. Please try again.", "تعذر رفع الشعار. حاول مرة أخرى.");
+      toast.error(text);
+    },
+    onError: () => toast.error(tr("The logo could not be uploaded. Please try again.", "تعذر رفع الشعار. حاول مرة أخرى.")),
+  });
 
   if (!product) return <ProductNotFound />;
 
@@ -142,6 +173,46 @@ function ProductPage() {
               </fieldset>
             ))}
 
+            {product.allows_logo && (
+              <fieldset className="mt-7 space-y-4 rounded-md border border-border bg-card p-4">
+                <legend className="px-1 text-sm font-medium text-foreground">{tr("Make it yours (optional)", "اجعلها خاصة بك (اختياري)")}</legend>
+                <div>
+                  <Label htmlFor="tray-logo">{tr("Your logo", "شعارك")}</Label>
+                  <p className="text-xs text-muted-foreground">{tr("PNG, JPG, WEBP or PDF, up to 5 MB.", "PNG أو JPG أو WEBP أو PDF، حتى 5 ميغابايت.")}</p>
+                  {logo ? (
+                    <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm">
+                      <FileCheck2 className="size-4 text-forest" />
+                      <span className="truncate" dir="ltr">{logo.name}</span>
+                      <button type="button" className="p-1 text-muted-foreground hover:text-destructive" aria-label={tr("Remove logo", "إزالة الشعار")} onClick={() => setLogo(null)}>
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label htmlFor="tray-logo" className={`mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border bg-background px-4 py-4 text-sm hover:border-primary ${uploadLogo.isPending ? "pointer-events-none opacity-60" : ""}`}>
+                      {uploadLogo.isPending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+                      {uploadLogo.isPending ? tr("Uploading…", "جارٍ الرفع…") : tr("Choose a file", "اختر ملفًا")}
+                    </label>
+                  )}
+                  <input
+                    id="tray-logo"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                    className="sr-only"
+                    disabled={uploadLogo.isPending || logo !== null}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) uploadLogo.mutate(file);
+                    }}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="tray-note">{tr("Special requests and instructions", "طلبات وتعليمات خاصة")}</Label>
+                  <Textarea id="tray-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className="mt-1.5 bg-background" />
+                </div>
+              </fieldset>
+            )}
+
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <div className="inline-flex items-center rounded-md border border-border bg-card">
                 <button type="button" className="p-3 disabled:opacity-40" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1} aria-label={tr("Decrease quantity", "تقليل الكمية")}>
@@ -155,9 +226,15 @@ function ProductPage() {
               <Button
                 size="lg"
                 className="h-12 flex-1 text-base sm:flex-none sm:px-12"
-                disabled={soldOut}
+                disabled={soldOut || uploadLogo.isPending}
                 onClick={() => {
-                  add({ productId: product.id, quantity, choices: picked });
+                  add({
+                    productId: product.id,
+                    quantity,
+                    choices: picked,
+                    ...(product.allows_logo && logo ? { logoPath: logo.path, logoName: logo.name } : {}),
+                    ...(product.allows_logo && note.trim() ? { note: note.trim() } : {}),
+                  });
                   toast.success(tr(`${name} added to your cart`, `تمت إضافة ${name} إلى السلة`));
                 }}
               >

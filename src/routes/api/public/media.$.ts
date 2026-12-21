@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 // Serves the store's own pictures (product photos, logo, banners) to visitors.
-// The folder holds only images the admin uploaded for public display.
+// Customers' own uploaded logos are private and never served from here.
 export const Route = createFileRoute("/api/public/media/$")({
   server: {
     handlers: {
       GET: async ({ params }) => {
         const path = params._splat ?? "";
-        if (!/^[a-z0-9][a-z0-9/_-]{0,180}\.(png|jpe?g|webp|gif|avif)$/i.test(path) || path.includes("//")) {
+        if (!/^[a-z0-9][a-z0-9/_-]{0,180}\.(png|jpe?g|webp|gif|avif)$/i.test(path) || path.includes("//") || path.toLowerCase().startsWith("customer-logos/")) {
           return new Response("Not found", { status: 404 });
         }
         const { downloadMedia } = await import("@/lib/store.server");

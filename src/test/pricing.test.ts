@@ -52,4 +52,12 @@ describe("order pricing", () => {
     const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 2, choices: [1] }], products: [withSize], zone: null, now });
     expect(r).toMatchObject({ ok: true, subtotal: 196, total: 196 });
   });
+
+  it("keeps a customer's logo and special request only on custom tray products", () => {
+    const line = { productId: "p1", quantity: 1, choices: [], logoPath: "customer-logos/x.png", note: " Gold ribbon " };
+    const plain = computeOrderTotals({ lines: [line], products: [box], zone, now });
+    expect(plain).toMatchObject({ ok: true, items: [{ logo_path: "", custom_note: "" }] });
+    const tray = computeOrderTotals({ lines: [line], products: [{ ...box, allows_logo: true }], zone, now });
+    expect(tray).toMatchObject({ ok: true, items: [{ logo_path: "customer-logos/x.png", custom_note: "Gold ribbon" }], total: 88 });
+  });
 });

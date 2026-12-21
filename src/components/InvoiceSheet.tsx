@@ -67,7 +67,10 @@ export function InvoiceSheet({ order, settings, ref }: { order: OrderView; setti
           {(order.zone_name_en || order.zone_name_ar) && (
             <p className="mt-2 font-medium"><Both en={order.zone_name_en} ar={order.zone_name_ar} /></p>
           )}
-          <p className="whitespace-pre-line" dir="auto">{order.address}</p>
+          {order.area && <p><Both en="Area" ar="المنطقة" />: <span dir="auto">{order.area}</span></p>}
+          {order.villa_number && <p><Both en="Villa no." ar="رقم الفيلا" />: <span dir="auto">{order.villa_number}</span></p>}
+          {order.address && <p className="whitespace-pre-line" dir="auto">{order.address}</p>}
+          {order.location_url && <p className="text-xs break-all text-muted-foreground" dir="ltr">{order.location_url}</p>}
         </div>
       </div>
 
@@ -86,6 +89,8 @@ export function InvoiceSheet({ order, settings, ref }: { order: OrderView; setti
               <td className="px-3 py-3">
                 <span className="font-medium">{item.name_en}</span> / <span dir="rtl" lang="ar">{item.name_ar}</span>
                 {item.options_en && <span className="block text-xs text-muted-foreground">{item.options_en}</span>}
+                {item.logo_path && <span className="block text-xs text-muted-foreground"><Both en="Customer logo attached" ar="شعار العميل مرفق" /></span>}
+                {item.custom_note && <span className="block text-xs whitespace-pre-line text-muted-foreground" dir="auto">{item.custom_note}</span>}
               </td>
               <td className="px-3 py-3 text-center">{item.quantity}</td>
               <td className="px-3 py-3 text-end">{num(item.unit_price)}</td>

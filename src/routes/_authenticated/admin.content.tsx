@@ -88,7 +88,9 @@ function Content() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={tr("Phone", "الهاتف")} dir="ltr" maxLength={30} value={s.contact.phone} onChange={(v) => set("contact", { phone: v })} />
             <Field label={tr("Email", "البريد الإلكتروني")} dir="ltr" value={s.contact.email} onChange={(v) => set("contact", { email: v })} />
-            <Field label={tr("Instagram username", "اسم المستخدم في إنستغرام")} dir="ltr" maxLength={60} value={s.contact.instagram} onChange={(v) => set("contact", { instagram: v })} />
+            <Field label={tr("WhatsApp number", "رقم واتساب")} hint={tr("With the country code, for example +971 5X XXX XXXX. Shows the floating WhatsApp button on the store.", "مع رمز الدولة، مثل ‎+971 5X XXX XXXX‏. يُظهر زر واتساب العائم في المتجر.")} dir="ltr" maxLength={30} value={s.contact.whatsapp} onChange={(v) => set("contact", { whatsapp: v })} />
+            <Field label={tr("Instagram link", "رابط إنستغرام")} dir="ltr" maxLength={300} value={s.contact.instagram} onChange={(v) => set("contact", { instagram: v })} />
+            <Field label={tr("TikTok link", "رابط تيك توك")} dir="ltr" maxLength={300} value={s.contact.tiktok} onChange={(v) => set("contact", { tiktok: v })} />
           </div>
           <SaveButton />
         </Panel>

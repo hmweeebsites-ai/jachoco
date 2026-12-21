@@ -2,14 +2,14 @@ import { useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2 } from "lucide-react";
+import { Loader2, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import type { z } from "zod";
 import { storeQuery } from "@/lib/store.queries";
 import { getQuote, submitOrder } from "@/lib/store.functions";
 import { orderSchema } from "@/lib/checkout-schema";
 import { useLang } from "@/lib/i18n";
-import { useCart } from "@/lib/cart";
+import { lineKey, useCart } from "@/lib/cart";
 import { unitPrice } from "@/lib/pricing";
 import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/checkout")({
   component: Checkout,
 });
 
-type Errors = Partial<Record<"name" | "phone" | "email" | "zone" | "address", string>>;
+type Errors = Partial<Record<"name" | "phone" | "email" | "zone" | "area" | "villa" | "location", string>>;
 
 function Checkout() {
   const { data } = useSuspenseQuery(storeQuery);
@@ -48,7 +48,8 @@ function Checkout() {
   const submit = useServerFn(submitOrder);
   const { settings, zones, products } = data;
 
-  const [form, setForm] = useState({ name: "", phone: "", email: "", zoneId: "", address: "", notes: "" });
+  const [form, setForm] = useState({ name: "", phone: "", email: "", zoneId: "", area: "", villa: "", locationUrl: "", address: "", notes: "" });
+  const [locating, setLocating] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [codeInput, setCodeInput] = useState("");
   const [applied, setApplied] = useState<{ code: string; amount: number } | null>(null);
@@ -83,7 +84,7 @@ function Checkout() {
   const orderErrorText: Record<string, string> = {
     OUT_OF_STOCK: tr("Some items are no longer available in that quantity. Please review your cart.", "بعض المنتجات لم تعد متوفرة بهذه الكمية. يرجى مراجعة السلة."),
     UNAVAILABLE: tr("An item in your cart is no longer available. Please review your cart.", "أحد المنتجات في سلتك لم يعد متوفرًا. يرجى مراجعة السلة."),
-    ZONE_REQUIRED: tr("Please choose your delivery area.", "يرجى اختيار منطقة التوصيل."),
+    ZONE_REQUIRED: tr("Please choose your city or emirate.", "يرجى اختيار المدينة أو الإمارة."),
     DISCOUNT_INVALID: tr("The discount code can no longer be used. Please remove it.", "لم يعد رمز الخصم صالحًا. يرجى إزالته."),
     PAYMENT_METHOD: tr("That payment option is not available. Please refresh the page.", "طريقة الدفع غير متاحة. يرجى تحديث الصفحة."),
   };
@@ -131,20 +132,25 @@ function Checkout() {
       name: form.name,
       phone: form.phone,
       email: form.email.trim() ? form.email : null,
+      area: form.area,
+      villa: form.villa,
+      locationUrl: form.locationUrl,
       address: form.address,
       notes: form.notes,
       paymentMethod,
       language: lang,
     });
     const next: Errors = {};
-    if (zones.length > 0 && !zone) next.zone = tr("Please choose your delivery area.", "يرجى اختيار منطقة التوصيل.");
+    if (zones.length > 0 && !zone) next.zone = tr("Please choose your city or emirate.", "يرجى اختيار المدينة أو الإمارة.");
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const field = issue.path[0];
         if (field === "name") next.name = tr("Please enter your full name.", "يرجى إدخال الاسم الكامل.");
         if (field === "phone") next.phone = tr("Please enter a valid phone number.", "يرجى إدخال رقم هاتف صحيح.");
         if (field === "email") next.email = tr("Please enter a valid email, or leave it empty.", "يرجى إدخال بريد صحيح أو تركه فارغًا.");
-        if (field === "address") next.address = tr("Please enter your full delivery address.", "يرجى إدخال عنوان التوصيل كاملًا.");
+        if (field === "area") next.area = tr("Please enter your area.", "يرجى إدخال المنطقة.");
+        if (field === "villa") next.villa = tr("Please enter your villa number.", "يرجى إدخال رقم الفيلا.");
+        if (field === "locationUrl") next.location = tr("Please paste a full map link, or leave it empty.", "يرجى لصق رابط خريطة كامل أو ترك الحقل فارغًا.");
       }
     }
     setErrors(next);
@@ -152,9 +158,37 @@ function Checkout() {
     place.mutate(parsed.data);
   }
 
+  function shareLocation() {
+    if (!("geolocation" in navigator)) {
+      toast.error(tr("Your device cannot share its location here. Please paste a map link instead.", "لا يمكن لجهازك مشاركة الموقع هنا. يرجى لصق رابط الخريطة."));
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        setForm((f) => ({ ...f, locationUrl: `https://www.google.com/maps?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}` }));
+        clearError("location");
+        toast.success(tr("Your location was added.", "تمت إضافة موقعك."));
+      },
+      () => {
+        setLocating(false);
+        toast.error(tr("We could not read your location. Please allow it, or paste a map link instead.", "تعذر تحديد موقعك. يرجى السماح بذلك أو لصق رابط الخريطة."));
+      },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  }
+
+  /** A message disappears as soon as the customer starts correcting that field. */
+  const clearError = (key: string) =>
+    setErrors((prev) => (key in prev ? (Object.fromEntries(Object.entries(prev).filter(([k]) => k !== key)) as Errors) : prev));
+
   const field = (key: keyof typeof form) => ({
     value: form[key],
-    onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value })),
+    onChange: (e: { target: { value: string } }) => {
+      setForm((f) => ({ ...f, [key]: e.target.value }));
+      clearError(key === "locationUrl" ? "location" : key);
+    },
   });
   const err = (key: keyof Errors) => (errors[key] ? <p className="mt-1 text-sm text-destructive">{errors[key]}</p> : null);
 
@@ -202,10 +236,10 @@ function Checkout() {
               <legend className="text-2xl text-primary">{tr("Delivery", "التوصيل")}</legend>
               {zones.length > 0 && (
                 <div>
-                  <Label htmlFor="zone">{tr("Delivery area", "منطقة التوصيل")}</Label>
-                  <Select value={form.zoneId} onValueChange={(v) => setForm((f) => ({ ...f, zoneId: v }))}>
+                  <Label htmlFor="zone">{tr("City / emirate", "المدينة / الإمارة")}</Label>
+                  <Select value={form.zoneId} onValueChange={(v) => { setForm((f) => ({ ...f, zoneId: v })); clearError("zone"); }}>
                     <SelectTrigger id="zone" className="mt-1.5 bg-card">
-                      <SelectValue placeholder={tr("Choose your area", "اختر منطقتك")} />
+                      <SelectValue placeholder={tr("Choose your city or emirate", "اختر المدينة أو الإمارة")} />
                     </SelectTrigger>
                     <SelectContent>
                       {zones.map((z) => (
@@ -218,10 +252,32 @@ function Checkout() {
                   {err("zone")}
                 </div>
               )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="area">{tr("Area", "المنطقة")}</Label>
+                  <Input id="area" maxLength={120} autoComplete="address-level2" className="mt-1.5 bg-card" {...field("area")} />
+                  {err("area")}
+                </div>
+                <div>
+                  <Label htmlFor="villa">{tr("Villa number", "رقم الفيلا")}</Label>
+                  <Input id="villa" maxLength={40} className="mt-1.5 bg-card" {...field("villa")} />
+                  {err("villa")}
+                </div>
+              </div>
               <div>
-                <Label htmlFor="address">{tr("Full address", "العنوان الكامل")}</Label>
-                <Textarea id="address" rows={3} maxLength={500} autoComplete="street-address" placeholder={tr("Area, street, building, apartment", "المنطقة، الشارع، المبنى، الشقة")} className="mt-1.5 bg-card" {...field("address")} />
-                {err("address")}
+                <Label htmlFor="location">{tr("Delivery location", "موقع التوصيل")}</Label>
+                <p className="text-xs text-muted-foreground">{tr("Share your current location, or paste a map link (for example from Google Maps).", "شاركوا موقعكم الحالي، أو الصقوا رابط الخريطة (مثلًا من خرائط Google).")}</p>
+                <div className="mt-1.5 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                  <Input id="location" type="url" dir="ltr" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" className="bg-card" {...field("locationUrl")} />
+                  <Button type="button" variant="outline" disabled={locating} onClick={shareLocation}>
+                    {locating ? <Loader2 className="animate-spin" /> : <MapPin />} {tr("Share my location", "مشاركة موقعي")}
+                  </Button>
+                </div>
+                {err("location")}
+              </div>
+              <div>
+                <Label htmlFor="address">{tr("Street, landmark or directions (optional)", "الشارع أو علامة مميزة أو إرشادات (اختياري)")}</Label>
+                <Textarea id="address" rows={2} maxLength={500} autoComplete="street-address" className="mt-1.5 bg-card" {...field("address")} />
               </div>
               <div>
                 <Label htmlFor="notes">{tr("Order notes (optional)", "ملاحظات الطلب (اختياري)")}</Label>
@@ -260,7 +316,7 @@ function Checkout() {
             <h2 className="text-2xl text-primary">{tr("Order summary", "ملخص الطلب")}</h2>
             <ul className="mt-4 space-y-3 text-sm">
               {rows.map(({ line, product, unit }) => (
-                <li key={`${line.productId}:${line.choices.join("-")}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+                <li key={lineKey(line)} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
                   <span className="min-w-0">
                     <span className="block truncate">{pick(product, "name")}</span>
                     <span className="text-muted-foreground">× {line.quantity}</span>
@@ -295,7 +351,7 @@ function Checkout() {
               )}
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">{tr("Delivery", "التوصيل")}</dt>
-                <dd>{zones.length > 0 && !zone ? tr("Choose your area", "اختر منطقتك") : deliveryFee > 0 ? money(deliveryFee, lang) : tr("Free", "مجاني")}</dd>
+                <dd>{zones.length > 0 && !zone ? tr("Choose your city", "اختر المدينة") : deliveryFee > 0 ? money(deliveryFee, lang) : tr("Free", "مجاني")}</dd>
               </div>
               <div className="flex justify-between border-t border-border pt-3 text-lg font-medium text-primary"><dt>{tr("Total", "الإجمالي")}</dt><dd>{money(total, lang)}</dd></div>
             </dl>

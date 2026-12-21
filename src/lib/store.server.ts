@@ -5,6 +5,7 @@ import { asImages, asOptions, type OrderView, type StoreData } from "./catalog";
 import { computeOrderTotals, type CartLine, type DiscountProblem, type PricingDiscount } from "./pricing";
 import { resolveSettings } from "./settings";
 import { OWNER_EMAIL } from "./owner";
+import { resolveNotificationSettings } from "./notify";
 
 /** Reads only what visitors are allowed to see (active products, categories, zones, settings). */
 function publicClient() {
@@ -144,11 +145,18 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     return { ok: false, error: "FAILED" };
   }
   const result = data as { public_token: string; order_number: string };
+  // The order is saved; its alerts are sent now. A sending problem never fails the order: it is retried later.
+  try {
+    const { dispatchNotifications } = await import("./notify.server");
+    await dispatchNotifications(15);
+  } catch (e) {
+    console.error("order notifications failed", e);
+  }
   return { ok: true, token: result.public_token, orderNumber: result.order_number };
 }
 
 /** The order link holds an unguessable token; knowing it is what lets a customer see their order. */
-export async function loadOrderByToken(token: string): Promise<{ order: OrderView; settings: ReturnType<typeof resolveSettings> } | null> {
+export async function loadOrderByToken(token: string): Promise<{ order: OrderView; settings: ReturnType<typeof resolveSettings>; pushOffered: boolean } | null> {
   const { data, error } = await supabaseAdmin
     .from("orders")
     .select(
@@ -162,8 +170,11 @@ export async function loadOrderByToken(token: string): Promise<{ order: OrderVie
   }
   if (!data) return null;
   const { order_items, ...order } = data;
-  const settingsRow = await supabaseAdmin.from("site_settings").select("data").eq("id", 1).maybeSingle();
-  return { order: { ...order, items: order_items }, settings: resolveSettings(settingsRow.data?.data) };
+  const [settingsRow, notify] = await Promise.all([
+    supabaseAdmin.from("site_settings").select("data").eq("id", 1).maybeSingle(),
+    supabaseAdmin.from("notification_settings").select("data").eq("id", 1).maybeSingle(),
+  ]);
+  return { order: { ...order, items: order_items }, settings: resolveSettings(settingsRow.data?.data), pushOffered: resolveNotificationSettings(notify.data?.data).customer.push.enabled };
 }
 
 export async function ownerExists(): Promise<boolean> {

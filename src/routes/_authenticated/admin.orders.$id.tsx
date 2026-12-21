@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { customerLogoLink, fetchOrder, fetchSettings } from "@/lib/admin";
+import { useFlushNotifications } from "@/lib/admin-notifications";
 import { useLang } from "@/lib/i18n";
 import { dateTime, money } from "@/lib/format";
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_METHOD_LABEL, PAYMENT_STATUSES, PAYMENT_STATUS_LABEL, STATUS_LABEL, bi } from "@/lib/labels";
@@ -23,6 +24,7 @@ function OrderDetails() {
   const queryClient = useQueryClient();
   const order = useQuery({ queryKey: ["admin", "orders", "one", id], queryFn: () => fetchOrder(id) });
   const settings = useQuery({ queryKey: ["admin", "settings"], queryFn: fetchSettings });
+  const flush = useFlushNotifications();
   const [notes, setNotes] = useState("");
   useEffect(() => { if (order.data) setNotes(order.data.admin_notes); }, [order.data]);
 
@@ -31,7 +33,8 @@ function OrderDetails() {
       const { error } = await supabase.from("orders").update(patch).eq("id", id);
       if (error) throw error;
     },
-    onSuccess: async () => {
+    onSuccess: async (_result, patch) => {
+      if (patch.status) flush();
       toast.success(tr("Saved", "تم الحفظ"));
       await queryClient.invalidateQueries({ queryKey: ["admin"] });
     },

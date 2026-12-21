@@ -1,13 +1,12 @@
-import { useEffect, useRef } from "react";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Boxes, ExternalLink, LayoutDashboard, LogOut, Paintbrush, Percent, ShoppingBag, Tags, Truck, Users } from "lucide-react";
-import { toast } from "sonner";
+import { BarChart3, Bell, Boxes, ExternalLink, LayoutDashboard, LogOut, Paintbrush, Percent, ShoppingBag, Tags, Truck, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchOverview } from "@/lib/admin";
 import { useLang } from "@/lib/i18n";
 import { Logo } from "@/components/store/Logo";
 import { LangSwitch } from "@/components/store/StoreLayout";
+import { NotificationBell, useLiveNotifications, useUnreadCount } from "@/components/admin/Notifications";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   beforeLoad: async ({ context }) => {
@@ -26,18 +25,9 @@ function AdminLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const overview = useQuery({ queryKey: ["admin", "overview"], queryFn: fetchOverview, refetchInterval: 30_000 });
-  const lastNew = useRef<number | null>(null);
-
-  // Order notification: tell the admin when a new order arrives while the dashboard is open.
-  useEffect(() => {
-    const n = overview.data?.new_orders;
-    if (n === undefined) return;
-    if (lastNew.current !== null && n > lastNew.current) {
-      toast.info(tr("A new order has arrived", "وصل طلب جديد"));
-      void queryClient.invalidateQueries({ queryKey: ["admin", "orders"] });
-    }
-    lastNew.current = n;
-  }, [overview.data?.new_orders, tr, queryClient]);
+  // New orders, status changes and stock alerts arrive live while the dashboard is open.
+  useLiveNotifications();
+  const unread = useUnreadCount();
 
   async function signOut() {
     await queryClient.cancelQueries();
@@ -49,6 +39,7 @@ function AdminLayout() {
   const items = [
     { to: "/admin", label: tr("Overview", "نظرة عامة"), icon: LayoutDashboard, exact: true, badge: 0 },
     { to: "/admin/orders", label: tr("Orders", "الطلبات"), icon: ShoppingBag, badge: overview.data?.new_orders ?? 0 },
+    { to: "/admin/notifications", label: tr("Notifications", "الإشعارات"), icon: Bell, badge: unread.data ?? 0 },
     { to: "/admin/products", label: tr("Products", "المنتجات"), icon: Boxes, badge: overview.data?.low_stock ?? 0 },
     { to: "/admin/categories", label: tr("Categories", "الفئات"), icon: Tags, badge: 0 },
     { to: "/admin/customers", label: tr("Customers", "العملاء"), icon: Users, badge: 0 },
@@ -64,6 +55,7 @@ function AdminLayout() {
         <div className="flex items-center justify-between gap-3 px-4 py-3 md:block md:px-5 md:py-6">
           <Logo className="h-12 text-cream md:mx-auto md:h-24" />
           <div className="flex items-center gap-2 md:mt-5 md:justify-center">
+            <NotificationBell />
             <LangSwitch className="text-cream" />
             <button type="button" onClick={() => void signOut()} className="rounded-full p-2 hover:bg-sidebar-accent md:hidden" aria-label={tr("Sign out", "تسجيل الخروج")}>
               <LogOut className="size-4" />

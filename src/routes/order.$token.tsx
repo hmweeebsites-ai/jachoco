@@ -10,6 +10,7 @@ import { StoreLayout, Ornament } from "@/components/store/StoreLayout";
 import { InvoiceActions } from "@/components/InvoiceActions";
 import { BEAR_URL } from "@/components/store/Mascot";
 import { bankTransferText } from "@/lib/settings";
+import { OrderUpdates } from "@/components/store/OrderUpdates";
 
 export const Route = createFileRoute("/order/$token")({
   loader: async ({ context, params }) => {
@@ -56,7 +57,7 @@ function OrderError({ reset }: ErrorComponentProps) {
 }
 
 function OrderPage() {
-  const { order, settings } = Route.useLoaderData();
+  const { order, settings, pushOffered } = Route.useLoaderData();
   const { tr, lang, pick } = useLang();
   const bank = bankTransferText(settings.payment, lang);
   const t = (map: Parameters<typeof bi>[0], key: string) => { const l = bi(map, key); return tr(l.en, l.ar); };
@@ -76,7 +77,9 @@ function OrderPage() {
           </p>
         </div>
 
-        <div className="mt-10 rounded-md border border-border bg-card p-6 sm:p-8">
+        <OrderUpdates token={order.public_token} status={order.status} pushOffered={pushOffered} />
+
+        <div className="mt-6 rounded-md border border-border bg-card p-6 sm:p-8">
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div><dt className="text-muted-foreground">{tr("Order number", "رقم الطلب")}</dt><dd className="text-lg font-medium text-primary" dir="ltr">{order.order_number}</dd></div>
             <div><dt className="text-muted-foreground">{tr("Date", "التاريخ")}</dt><dd>{dateTime(order.created_at, lang)}</dd></div>

@@ -36,6 +36,13 @@
       "when": 1797879659526,
       "tag": "0004_add_custom_tray_price",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797881445345,
+      "tag": "0005_notification_system",
+      "breakpoints": true
     }
   ]
 }

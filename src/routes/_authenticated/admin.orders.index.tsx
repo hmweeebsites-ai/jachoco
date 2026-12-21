@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Search } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { useFlushNotifications } from "@/lib/admin-notifications";
 import { supabase } from "@/integrations/supabase/client";
 import { cleanSearch } from "@/lib/admin";
 import { useLang } from "@/lib/i18n";
@@ -52,12 +53,14 @@ function Orders() {
     },
   });
 
+  const flush = useFlushNotifications();
   const bulk = useMutation({
     mutationFn: async (patch: { status?: string; payment_status?: string }) => {
       const { error } = await supabase.from("orders").update(patch).in("id", selected);
       if (error) throw error;
     },
-    onSuccess: async () => {
+    onSuccess: async (_result, patch) => {
+      if (patch.status) flush();
       toast.success(tr("Orders updated", "تم تحديث الطلبات"));
       setSelected([]);
       await queryClient.invalidateQueries({ queryKey: ["admin"] });

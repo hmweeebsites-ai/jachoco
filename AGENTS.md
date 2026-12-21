@@ -37,3 +37,4 @@ use the editor.
 - Uploaded pictures live in the private `media` bucket and are served through `/api/public/media/*`. Why: the workspace blocks public buckets.
 - No dark theme; colours come from the brand tokens in `src/styles.css`.
 - Files a customer uploads (tray logos) go through the `uploadCustomerLogo` server function into `media/customer-logos/`, are type-checked by their first bytes, are never served by `/api/public/media/*`, and are opened by the admin through a signed link. Why: visitors have no storage access and customer files are private.
+- Alerts are created only by database triggers calling `emit_notification` (one row per event key), and pushes and emails are sent only by `dispatchNotifications` in `src/lib/notify.server.ts` from claimed `notification_deliveries` rows. Why: one place decides duplicates and retries, and an alert can never block an order.

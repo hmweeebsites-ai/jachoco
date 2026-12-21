@@ -113,3 +113,6 @@ export function socialLink(value: string, base: string): string | null {
   const name = v.replace(/^@/, "");
   return /^[A-Za-z0-9._]{1,60}$/.test(name) ? base + name : null;
 }
+
+/** Fills the gaps in saved data with defaults, keeping only values of the expected type. */
+export const mergeDefaults = merge;

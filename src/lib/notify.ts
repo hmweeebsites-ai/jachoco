@@ -1,0 +1,125 @@
+import type { Lang } from "./lang";
+import { STATUS_LABEL, bi } from "./labels";
+import { money } from "./format";
+import { mergeDefaults } from "./settings";
+
+export const ADMIN_EVENTS = ["new_order", "status_change", "cancelled", "low_stock", "out_of_stock"] as const;
+export type AdminEvent = (typeof ADMIN_EVENTS)[number];
+export const ADMIN_CHANNELS = ["in_app", "push", "email"] as const;
+export type AdminChannel = (typeof ADMIN_CHANNELS)[number];
+export const CUSTOMER_EVENTS = ["placed", "confirmed", "preparing", "out_for_delivery", "delivered", "cancelled"] as const;
+export type CustomerEvent = (typeof CUSTOMER_EVENTS)[number];
+
+type ChannelPrefs = { enabled: boolean; events: Record<AdminEvent, boolean> };
+export type NotificationSettings = {
+  admin: Record<AdminChannel, ChannelPrefs>;
+  customer: { push: { enabled: boolean }; email: { enabled: boolean }; whatsapp: { enabled: boolean }; events: Record<CustomerEvent, boolean> };
+  sound: { enabled: boolean; volume: number };
+  /** Language of the emails sent to the admin. */
+  language: string;
+};
+
+const allOn: Record<AdminEvent, boolean> = { new_order: true, status_change: true, cancelled: true, low_stock: true, out_of_stock: true };
+
+/** The same defaults the database starts with. */
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  admin: {
+    in_app: { enabled: true, events: { ...allOn } },
+    push: { enabled: true, events: { ...allOn, status_change: false } },
+    email: { enabled: true, events: { ...allOn, status_change: false, cancelled: false } },
+  },
+  customer: {
+    push: { enabled: true },
+    email: { enabled: false },
+    whatsapp: { enabled: false },
+    events: { placed: true, confirmed: true, preparing: true, out_for_delivery: true, delivered: true, cancelled: true },
+  },
+  sound: { enabled: true, volume: 0.7 },
+  language: "en",
+};
+
+export function resolveNotificationSettings(data: unknown): NotificationSettings {
+  const s = mergeDefaults(DEFAULT_NOTIFICATION_SETTINGS, data);
+  return { ...s, language: s.language === "ar" ? "ar" : "en", sound: { ...s.sound, volume: Math.min(1, Math.max(0, s.sound.volume)) } };
+}
+
+/** Customer email needs a sender domain and WhatsApp needs a connected WhatsApp Business account; neither is set up yet. */
+export const CUSTOMER_EMAIL_READY = false;
+export const WHATSAPP_READY = false;
+
+export type NotificationData = {
+  order_number?: string;
+  customer_name?: string;
+  total?: number;
+  status?: string;
+  old_status?: string;
+  token?: string;
+  name_en?: string;
+  name_ar?: string;
+  stock?: number;
+};
+
+export type NotificationText = { title: string; body: string };
+
+function statusName(status: string | undefined, lang: Lang): string {
+  return bi(STATUS_LABEL, status ?? "")[lang];
+}
+
+/** What the admin reads for one event, in the dashboard, a push alert or an email. */
+export function adminText(kind: string, d: NotificationData, lang: Lang): NotificationText {
+  const ar = lang === "ar";
+  const no = d.order_number ?? "";
+  const who = [d.customer_name, typeof d.total === "number" ? money(d.total, lang) : ""].filter(Boolean).join(" · ");
+  const product = (ar ? d.name_ar : d.name_en) || d.name_en || d.name_ar || "";
+  switch (kind) {
+    case "new_order":
+      return { title: ar ? `طلب جديد ${no}` : `New order ${no}`, body: who };
+    case "cancelled":
+      return { title: ar ? `تم إلغاء الطلب ${no}` : `Order ${no} cancelled`, body: who };
+    case "status_change":
+      return { title: ar ? `الطلب ${no}: ${statusName(d.status, lang)}` : `Order ${no}: ${statusName(d.status, lang)}`, body: who };
+    case "low_stock":
+      return { title: ar ? `مخزون منخفض: ${product}` : `Low stock: ${product}`, body: ar ? `بقي ${d.stock ?? 0} فقط` : `Only ${d.stock ?? 0} left` };
+    case "out_of_stock":
+      return { title: ar ? `نفد المخزون: ${product}` : `Out of stock: ${product}`, body: ar ? "لا يمكن للعملاء طلبه حتى تضيف مخزونًا." : "Customers cannot order it until you add stock." };
+    default:
+      return { title: ar ? "إشعار تجريبي" : "Test notification", body: ar ? "الإشعارات تعمل." : "Notifications are working." };
+  }
+}
+
+/** What a customer reads about their own order. */
+export function customerText(kind: string, d: NotificationData, lang: Lang): NotificationText {
+  const ar = lang === "ar";
+  const title = ar ? `JA Chocolicious — الطلب ${d.order_number ?? ""}` : `JA Chocolicious — order ${d.order_number ?? ""}`;
+  const key = kind === "new_order" ? "placed" : kind === "cancelled" ? "cancelled" : (d.status ?? "");
+  const lines: Record<string, [string, string]> = {
+    placed: ["We have received your order. Thank you!", "استلمنا طلبكم. شكرًا لكم!"],
+    new: ["We have received your order.", "استلمنا طلبكم."],
+    confirmed: ["Your order is confirmed.", "تم تأكيد طلبكم."],
+    preparing: ["We are preparing your order.", "طلبكم قيد التحضير."],
+    out_for_delivery: ["Your order is on its way to you.", "طلبكم في الطريق إليكم."],
+    delivered: ["Your order has been delivered. Enjoy!", "تم توصيل طلبكم. بالهناء والشفاء!"],
+    cancelled: ["Your order has been cancelled.", "تم إلغاء طلبكم."],
+  };
+  const line = lines[key] ?? [`Order status: ${statusName(d.status, "en")}`, `حالة الطلب: ${statusName(d.status, "ar")}`];
+  return { title, body: ar ? line[1] : line[0] };
+}
+
+const RETRY_MINUTES = [1, 5, 30, 120, 360];
+
+/** Minutes to wait before trying a failed delivery again, or null when it has been tried enough and is given up. */
+export function retryDelayMinutes(attemptsMade: number): number | null {
+  return RETRY_MINUTES[attemptsMade - 1] ?? null;
+}
+
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /\.push\.apple\.com$/];
+
+/** Only the browsers' own push services are accepted, so the server never calls an address a visitor made up. */
+export function isPushEndpoint(endpoint: string): boolean {
+  try {
+    const url = new URL(endpoint);
+    return url.protocol === "https:" && !url.username && !url.port && PUSH_HOSTS.some((h) => h.test(url.hostname));
+  } catch {
+    return false;
+  }
+}

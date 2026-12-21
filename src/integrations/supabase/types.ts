@@ -134,6 +134,169 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_deliveries: {
+        Row: {
+          attempts: number
+          audience: string
+          channel: string
+          created_at: string
+          dedupe_key: string
+          id: string
+          kind: string
+          lang: string
+          last_error: string | null
+          locked_until: string | null
+          next_attempt_at: string
+          order_id: string | null
+          payload: NonNullable<Json>
+          sent_at: string | null
+          status: string
+          subscription_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          audience: string
+          channel: string
+          created_at?: string
+          dedupe_key: string
+          id?: string
+          kind: string
+          lang?: string
+          last_error?: string | null
+          locked_until?: string | null
+          next_attempt_at?: string
+          order_id?: string | null
+          payload?: NonNullable<Json>
+          sent_at?: string | null
+          status?: string
+          subscription_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          audience?: string
+          channel?: string
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          kind?: string
+          lang?: string
+          last_error?: string | null
+          locked_until?: string | null
+          next_attempt_at?: string
+          order_id?: string | null
+          payload?: NonNullable<Json>
+          sent_at?: string | null
+          status?: string
+          subscription_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_deliveries_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_deliveries_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "push_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_keys: {
+        Row: {
+          created_at: string
+          id: number
+          private_key: string
+          public_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: number
+          private_key: string
+          public_key: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          private_key?: string
+          public_key?: string
+        }
+        Relationships: []
+      }
+      notification_settings: {
+        Row: {
+          data: NonNullable<Json>
+          id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          data?: NonNullable<Json>
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          data?: NonNullable<Json>
+          id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          dedupe_key: string
+          id: string
+          kind: string
+          order_id: string | null
+          product_id: string | null
+          read_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data?: NonNullable<Json>
+          dedupe_key: string
+          id?: string
+          kind: string
+          order_id?: string | null
+          product_id?: string | null
+          read_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          dedupe_key?: string
+          id?: string
+          kind?: string
+          order_id?: string | null
+          product_id?: string | null
+          read_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           custom_note: string
@@ -378,6 +541,51 @@ export type Database = {
           },
         ]
       }
+      push_subscriptions: {
+        Row: {
+          audience: string
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          lang: string
+          order_id: string | null
+          p256dh: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          audience: string
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          lang?: string
+          order_id?: string | null
+          p256dh: string
+          user_id?: string | null
+        }
+        Update: {
+          audience?: string
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          lang?: string
+          order_id?: string | null
+          p256dh?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_settings: {
         Row: {
           data: NonNullable<Json>
@@ -450,7 +658,44 @@ export type Database = {
           revenue: number
         }[]
       }
+      claim_notification_deliveries: {
+        Args: { _limit: number }
+        Returns: {
+          attempts: number
+          audience: string
+          channel: string
+          created_at: string
+          dedupe_key: string
+          id: string
+          kind: string
+          lang: string
+          last_error: string | null
+          locked_until: string | null
+          next_attempt_at: string
+          order_id: string | null
+          payload: NonNullable<Json>
+          sent_at: string | null
+          status: string
+          subscription_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "notification_deliveries"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       create_order: { Args: { p: Json }; Returns: Json }
+      emit_notification: {
+        Args: {
+          _data: Json
+          _key: string
+          _kind: string
+          _order_id: string
+          _product_id: string
+        }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -458,6 +703,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      notif_on: { Args: { path: string[]; s: Json }; Returns: boolean }
     }
     Enums: {
       app_role: "admin"

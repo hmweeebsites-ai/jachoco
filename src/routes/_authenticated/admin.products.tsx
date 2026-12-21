@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, ImagePlus, Loader2, Pencil, Plus, Search, Star, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { useFlushNotifications } from "@/lib/admin-notifications";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
 import { removeImage, uploadImage } from "@/lib/admin";
@@ -61,12 +62,13 @@ function Products() {
     },
   });
 
+  const flush = useFlushNotifications();
   const patch = useMutation({
     mutationFn: async ({ ids, values }: { ids: string[]; values: { is_active?: boolean; stock?: number } }) => {
       const { error } = await supabase.from("products").update(values).in("id", ids);
       if (error) throw error;
     },
-    onSuccess: async () => { setSelected([]); await refresh(); },
+    onSuccess: async () => { flush(); setSelected([]); await refresh(); },
     onError: () => toast.error(tr("The change could not be saved.", "تعذر حفظ التغيير.")),
   });
   const remove = useMutation({
@@ -189,6 +191,7 @@ function ProductDialog({ draft, setDraft, categories, onSaved }: { draft: Draft;
   const [error, setError] = useState("");
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
 
+  const flush = useFlushNotifications();
   const save = useMutation({
     mutationFn: async () => {
       const price = Number(draft.price);
@@ -209,7 +212,7 @@ function ProductDialog({ draft, setDraft, categories, onSaved }: { draft: Draft;
         : await supabase.from("products").insert({ ...values, slug: `${slugify(names.name_en)}-${crypto.randomUUID().slice(0, 4)}` });
       if (result.error) throw new Error(tr("The product could not be saved.", "تعذر حفظ المنتج."));
     },
-    onSuccess: async () => { toast.success(tr("Product saved", "تم حفظ المنتج")); await onSaved(); setDraft(null); },
+    onSuccess: async () => { flush(); toast.success(tr("Product saved", "تم حفظ المنتج")); await onSaved(); setDraft(null); },
     onError: (e) => setError(e.message),
   });
 

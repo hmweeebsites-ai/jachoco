@@ -93,13 +93,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "AJ Chocolicious — Handmade chocolate from an Emirati home" },
-      { name: "description", content: "AJ Chocolicious: handmade chocolate boxes and trays, made with care in the UAE. Order online for delivery." },
-      { name: "author", content: "AJ Chocolicious" },
-      { property: "og:title", content: "AJ Chocolicious — Handmade chocolate from an Emirati home" },
+      { title: "JA Chocolicious — Handmade chocolate from an Emirati home" },
+      { name: "description", content: "JA Chocolicious: handmade chocolate boxes and trays, made with care in the UAE. Order online for delivery." },
+      { name: "author", content: "JA Chocolicious" },
+      { property: "og:title", content: "JA Chocolicious — Handmade chocolate from an Emirati home" },
       { property: "og:description", content: "Handmade chocolate boxes and trays, made with care in the UAE. Order online for delivery." },
       { property: "og:type", content: "website" },
-      { property: "og:site_name", content: "AJ Chocolicious" },
+      { property: "og:site_name", content: "JA Chocolicious" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [

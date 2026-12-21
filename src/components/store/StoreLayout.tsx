@@ -66,7 +66,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
             </button>
             <nav className="hidden items-center gap-6 text-sm tracking-wide text-foreground/80 md:flex">{navLinks}</nav>
           </div>
-          <Link to="/" aria-label="AJ Chocolicious" className="text-primary">
+          <Link to="/" aria-label="JA Chocolicious" className="text-primary">
             <Logo customUrl={settings.logo_url} className="h-14 sm:h-16" />
           </Link>
           <div className="flex items-center justify-end gap-2 text-foreground sm:gap-3">
@@ -156,7 +156,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
         <div className="border-t border-primary-foreground/15 px-4 py-4 text-center text-xs text-primary-foreground/60">
-          © {new Date().getFullYear()} AJ Chocolicious
+          © {new Date().getFullYear()} JA Chocolicious
         </div>
       </footer>
 

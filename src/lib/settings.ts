@@ -24,8 +24,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   logo_url: null,
   announcement: { active: false, en: "", ar: "" },
   hero: {
-    eyebrow_en: "AJ Chocolicious",
-    eyebrow_ar: "AJ Chocolicious",
+    eyebrow_en: "JA Chocolicious",
+    eyebrow_ar: "JA Chocolicious",
     title_en: "From an Emirati home to the world",
     title_ar: "من دار إماراتية إلى العالم",
     text_en: "Every piece is made with care to bring you a sweet moment and a taste worth remembering.",
@@ -37,9 +37,9 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     title_en: "Our story",
     title_ar: "حكايتنا",
     text_en:
-      "Our story began in an Emirati home inspired by our love for chocolate. Every piece is made with care to bring you a sweet moment and a taste worth remembering. Thank you for choosing AJ Chocolicious.",
+      "Our story began in an Emirati home inspired by our love for chocolate. Every piece is made with care to bring you a sweet moment and a taste worth remembering. Thank you for choosing JA Chocolicious.",
     text_ar:
-      "من دار إماراتية بدأت حكايتنا، ومن حبنا للشوكليت صنعنا لكم كل قطعة بعناية، نتمنى أن تحمل لكم هذه القطعة لحظة حلوة، ومذاقًا يستحق أن يُذكر. شكرًا لاختياركم AJ Chocolicious.",
+      "من دار إماراتية بدأت حكايتنا، ومن حبنا للشوكليت صنعنا لكم كل قطعة بعناية، نتمنى أن تحمل لكم هذه القطعة لحظة حلوة، ومذاقًا يستحق أن يُذكر. شكرًا لاختياركم JA Chocolicious.",
     image_url: crunchy.url,
   },
   promo: { active: false, title_en: "", title_ar: "", text_en: "", text_ar: "", image_url: null },
@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     tiktok: "https://vt.tiktok.com/ZSGn64ykg/",
   },
   payment: { cod: false, bank_transfer: false, bank_details_en: "", bank_details_ar: "" },
-  invoice: { note_en: "Thank you for choosing AJ Chocolicious.", note_ar: "شكرًا لاختياركم AJ Chocolicious." },
+  invoice: { note_en: "Thank you for choosing JA Chocolicious.", note_ar: "شكرًا لاختياركم JA Chocolicious." },
 };
 
 function isRecord(v: unknown): v is Record<string, unknown> {

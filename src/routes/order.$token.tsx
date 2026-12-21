@@ -19,9 +19,9 @@ export const Route = createFileRoute("/order/$token")({
   },
   head: () => ({
     meta: [
-      { title: "Your order — AJ Chocolicious" },
-      { name: "description", content: "Your AJ Chocolicious order confirmation and invoice." },
-      { property: "og:title", content: "Your order — AJ Chocolicious" },
+      { title: "Your order — JA Chocolicious" },
+      { name: "description", content: "Your JA Chocolicious order confirmation and invoice." },
+      { property: "og:title", content: "Your order — JA Chocolicious" },
       { property: "og:description", content: "Order confirmation and invoice." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

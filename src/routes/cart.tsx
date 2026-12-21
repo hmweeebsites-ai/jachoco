@@ -14,9 +14,9 @@ export const Route = createFileRoute("/cart")({
   loader: ({ context }) => context.queryClient.ensureQueryData(storeQuery),
   head: () => ({
     meta: [
-      { title: "Your cart — AJ Chocolicious" },
-      { name: "description", content: "Review the chocolates in your AJ Chocolicious cart before checkout." },
-      { property: "og:title", content: "Your cart — AJ Chocolicious" },
+      { title: "Your cart — JA Chocolicious" },
+      { name: "description", content: "Review the chocolates in your JA Chocolicious cart before checkout." },
+      { property: "og:title", content: "Your cart — JA Chocolicious" },
       { property: "og:description", content: "Review the chocolates in your cart before checkout." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -22,6 +22,13 @@
       "when": 1797862559971,
       "tag": "0002_tray_logo_and_delivery_details",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797863840832,
+      "tag": "0003_rename_order_prefix_to_ja",
+      "breakpoints": true
     }
   ]
 }

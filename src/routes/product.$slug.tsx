@@ -25,9 +25,9 @@ export const Route = createFileRoute("/product/$slug")({
     return { name: product.name_en, nameAr: product.name_ar, description: product.description_en };
   },
   head: ({ loaderData }) => {
-    if (!loaderData) return { meta: [{ title: "Product — AJ Chocolicious" }, { name: "robots", content: "noindex" }] };
-    const title = `${loaderData.name} | ${loaderData.nameAr} — AJ Chocolicious`;
-    const description = loaderData.description || `${loaderData.name} by AJ Chocolicious, handmade in the UAE. Order online for delivery.`;
+    if (!loaderData) return { meta: [{ title: "Product — JA Chocolicious" }, { name: "robots", content: "noindex" }] };
+    const title = `${loaderData.name} | ${loaderData.nameAr} — JA Chocolicious`;
+    const description = loaderData.description || `${loaderData.name} by JA Chocolicious, handmade in the UAE. Order online for delivery.`;
     return {
       meta: [
         { title },

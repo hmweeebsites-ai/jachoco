@@ -13,9 +13,9 @@ export const Route = createFileRoute("/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(storeQuery),
   head: () => ({
     meta: [
-      { title: "AJ Chocolicious — Handmade chocolate boxes from an Emirati home" },
-      { name: "description", content: "Discover AJ Chocolicious: handmade chocolate boxes and trays made with care in the UAE. Browse the collection and order online." },
-      { property: "og:title", content: "AJ Chocolicious — Handmade chocolate boxes from an Emirati home" },
+      { title: "JA Chocolicious — Handmade chocolate boxes from an Emirati home" },
+      { name: "description", content: "Discover JA Chocolicious: handmade chocolate boxes and trays made with care in the UAE. Browse the collection and order online." },
+      { property: "og:title", content: "JA Chocolicious — Handmade chocolate boxes from an Emirati home" },
       { property: "og:description", content: "Handmade chocolate boxes and trays made with care in the UAE. Browse the collection and order online." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

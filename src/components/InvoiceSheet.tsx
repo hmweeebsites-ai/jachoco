@@ -28,7 +28,7 @@ export function InvoiceSheet({ order, settings, ref }: { order: OrderView; setti
   return (
     <div ref={ref} dir="ltr" className="w-[794px] bg-white p-12 font-sans text-[13px] leading-relaxed text-foreground">
       <div className="flex items-start justify-between border-b-2 border-burgundy pb-6">
-        <img src={settings.logo_url ?? DEFAULT_LOGO_URL} alt="AJ Chocolicious" className="h-28 w-auto object-contain" />
+        <img src={settings.logo_url ?? DEFAULT_LOGO_URL} alt="JA Chocolicious" className="h-28 w-auto object-contain" />
         <div className="text-end">
           <h1 className="text-3xl text-burgundy">
             <Both en="Invoice" ar="فاتورة" />

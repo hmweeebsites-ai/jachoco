@@ -9,7 +9,7 @@ export const BEAR_URL = bear.url;
 
 type Message = { id: string; en: string; ar: string };
 const MESSAGES = {
-  welcome: { id: "welcome", en: "Hello! Welcome to AJ Chocolicious.", ar: "أهلًا بكم في AJ Chocolicious!" },
+  welcome: { id: "welcome", en: "Hello! Welcome to JA Chocolicious.", ar: "أهلًا بكم في JA Chocolicious!" },
   browse: { id: "browse", en: "Take your time. Tap any box to see it up close.", ar: "خذوا وقتكم، واضغطوا على أي علبة لرؤيتها عن قرب." },
   product: { id: "product", en: "Lovely choice! Add it to your cart when you are ready.", ar: "اختيار جميل! أضيفوه إلى السلة متى شئتم." },
   waiting: { id: "waiting", en: "Your cart is waiting. Ready to complete your order?", ar: "سلتكم بانتظاركم. هل نكمل الطلب؟" },
@@ -39,7 +39,7 @@ function readSeen(): string[] {
   }
 }
 
-/** The AJ Chocolicious Bear: sits in the corner of the store and says a short, friendly line now and then. */
+/** The JA Chocolicious Bear: sits in the corner of the store and says a short, friendly line now and then. */
 export function Mascot() {
   const { tr } = useLang();
   const { count, ready } = useCart();
@@ -79,7 +79,7 @@ export function Mascot() {
       <button
         type="button"
         className="pointer-events-auto shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        aria-label={tr("AJ Chocolicious Bear: show a message", "دبدوب AJ Chocolicious: عرض رسالة")}
+        aria-label={tr("JA Chocolicious Bear: show a message", "دبدوب JA Chocolicious: عرض رسالة")}
         aria-expanded={bubble !== null}
         onClick={() => {
           setWaving(true);

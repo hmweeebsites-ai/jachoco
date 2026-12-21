@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
       throw redirect({ to: "/login" });
     }
   },
-  head: () => ({ meta: [{ title: "Dashboard — AJ Chocolicious" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Dashboard — JA Chocolicious" }, { name: "robots", content: "noindex" }] }),
   component: AdminLayout,
 });
 

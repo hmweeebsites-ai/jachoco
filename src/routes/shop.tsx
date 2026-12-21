@@ -13,10 +13,10 @@ export const Route = createFileRoute("/shop")({
   loader: ({ context }) => context.queryClient.ensureQueryData(storeQuery),
   head: () => ({
     meta: [
-      { title: "Shop chocolate boxes and trays — AJ Chocolicious" },
-      { name: "description", content: "Browse all AJ Chocolicious chocolate boxes and trays, see prices and order online for delivery in the UAE." },
-      { property: "og:title", content: "Shop chocolate boxes and trays — AJ Chocolicious" },
-      { property: "og:description", content: "Browse all AJ Chocolicious chocolate boxes and trays and order online." },
+      { title: "Shop chocolate boxes and trays — JA Chocolicious" },
+      { name: "description", content: "Browse all JA Chocolicious chocolate boxes and trays, see prices and order online for delivery in the UAE." },
+      { property: "og:title", content: "Shop chocolate boxes and trays — JA Chocolicious" },
+      { property: "og:description", content: "Browse all JA Chocolicious chocolate boxes and trays and order online." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

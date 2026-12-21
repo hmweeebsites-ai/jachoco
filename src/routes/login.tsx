@@ -16,10 +16,10 @@ import { LangSwitch } from "@/components/store/StoreLayout";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
-      { title: "Admin sign in — AJ Chocolicious" },
-      { name: "description", content: "Sign in to the AJ Chocolicious dashboard." },
-      { property: "og:title", content: "Admin sign in — AJ Chocolicious" },
-      { property: "og:description", content: "Sign in to the AJ Chocolicious dashboard." },
+      { title: "Admin sign in — JA Chocolicious" },
+      { name: "description", content: "Sign in to the JA Chocolicious dashboard." },
+      { property: "og:title", content: "Admin sign in — JA Chocolicious" },
+      { property: "og:description", content: "Sign in to the JA Chocolicious dashboard." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -72,7 +72,7 @@ function Login() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-primary px-4 py-10 text-primary-foreground">
       <div className="w-full max-w-sm rounded-md bg-background p-8 text-foreground shadow-soft">
-        <Link to="/" className="block text-primary" aria-label="AJ Chocolicious">
+        <Link to="/" className="block text-primary" aria-label="JA Chocolicious">
           <Logo className="mx-auto h-28" />
         </Link>
         {owner.isPending ? (

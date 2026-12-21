@@ -42,7 +42,7 @@ function Content() {
     <>
       <PageHeader title={tr("Website & settings", "الموقع والإعدادات")} hint={tr("Change the logo, homepage text and pictures, promotions, contact details and how customers pay. Press “Save changes” in a section to publish it to the store.", "غيّر الشعار ونصوص وصور الصفحة الرئيسية والعروض وبيانات التواصل وطريقة الدفع. اضغط «حفظ التغييرات» في أي قسم لنشره في المتجر.")} />
       <div className="space-y-6">
-        <Panel title={tr("Logo", "الشعار")} hint={tr("Shown at the top of the store and on invoices. Delete it to go back to the original AJ Chocolicious logo.", "يظهر أعلى المتجر وفي الفواتير. احذفه للعودة إلى شعار AJ Chocolicious الأصلي.")}>
+        <Panel title={tr("Logo", "الشعار")} hint={tr("Shown at the top of the store and on invoices. Delete it to go back to the original JA Chocolicious logo.", "يظهر أعلى المتجر وفي الفواتير. احذفه للعودة إلى شعار JA Chocolicious الأصلي.")}>
           <ImageField label={tr("Website logo", "شعار الموقع")} hint={tr("Best: a PNG with a transparent background.", "الأفضل: صورة PNG بخلفية شفافة.")} url={s.logo_url} folder="brand" onChange={(url) => setImage({ ...s, logo_url: url })} />
         </Panel>
 

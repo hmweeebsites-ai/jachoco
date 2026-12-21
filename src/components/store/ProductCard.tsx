@@ -22,7 +22,8 @@ export function ProductCard({ product, eager }: { product: StoreProduct; eager?:
   const { add } = useCart();
   const name = pick(product, "name");
   const soldOut = product.stock <= 0;
-  const hasOptions = product.options.length > 0;
+  // Trays open their page so the customer can choose Regular or Custom Tray.
+  const hasOptions = product.options.length > 0 || product.allows_logo;
   const image = product.images[0];
 
   return (

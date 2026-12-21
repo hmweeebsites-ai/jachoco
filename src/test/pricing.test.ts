@@ -56,17 +56,46 @@ describe("order pricing", () => {
     expect(r).toMatchObject({ ok: true, subtotal: 196, total: 196 });
   });
 
-  it("keeps a customer's logo and special request only on custom tray products", () => {
-    const line = { productId: "p1", quantity: 1, choices: [], logoPath: "customer-logos/x.png", note: " Gold ribbon " };
+  it("keeps a customer's logo and special request only on Custom Tray orders", () => {
+    const line = { productId: "p1", quantity: 1, choices: [], custom: true, logoPath: "customer-logos/x.png", note: " Gold ribbon " };
     const plain = computeOrderTotals({ lines: [line], products: [box], zone, now });
     expect(plain).toMatchObject({ ok: true, items: [{ logo_path: "", custom_note: "" }] });
-    const tray = computeOrderTotals({ lines: [line], products: [{ ...box, allows_logo: true }], zone, now });
-    expect(tray).toMatchObject({ ok: true, items: [{ logo_path: "customer-logos/x.png", custom_note: "Gold ribbon" }], total: 88 });
+    const tray = computeOrderTotals({ lines: [line], products: [{ ...box, allows_logo: true, custom_price: 90 }], zone, now });
+    expect(tray).toMatchObject({ ok: true, items: [{ logo_path: "customer-logos/x.png", custom_note: "Gold ribbon", unit_price: 90 }], total: 110 });
   });
 
-  it("refuses a custom tray without the customer's logo", () => {
-    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 1, choices: [] }], products: [{ ...box, allows_logo: true }], zone, now });
+  it("refuses a Custom Tray order without the customer's logo", () => {
+    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 1, choices: [], custom: true }], products: [{ ...box, allows_logo: true, custom_price: 68 }], zone, now });
     expect(r).toEqual({ ok: false, error: "LOGO_REQUIRED", productId: "p1" });
+  });
+
+  it("keeps Custom Tray unavailable until the admin sets its price", () => {
+    const line = { productId: "p1", quantity: 1, choices: [], custom: true, logoPath: "customer-logos/x.png" };
+    const r = computeOrderTotals({ lines: [line], products: [{ ...box, allows_logo: true, custom_price: null }], zone, now });
+    expect(r).toEqual({ ok: false, error: "CUSTOM_UNAVAILABLE", productId: "p1" });
+  });
+
+  it("charges the Regular Tray price for a regular order and the Custom Tray price for a custom one", () => {
+    const tray = { ...box, price: 255, custom_price: 255, allows_logo: true };
+    const regular = computeOrderTotals({ lines: [{ productId: "p1", quantity: 1, choices: [] }], products: [tray], zone: null, now });
+    const custom = computeOrderTotals({ lines: [{ productId: "p1", quantity: 1, choices: [], custom: true, logoPath: "customer-logos/x.png" }], products: [tray], zone: null, now });
+    expect(regular).toMatchObject({ ok: true, total: 255 });
+    expect(custom).toMatchObject({ ok: true, total: 255 });
+    const dearer = computeOrderTotals({ lines: [{ productId: "p1", quantity: 2, choices: [], custom: true, logoPath: "customer-logos/x.png" }], products: [{ ...tray, custom_price: 300 }], zone: null, now });
+    expect(dearer).toMatchObject({ ok: true, total: 600 });
+  });
+
+  it("lets a tray be ordered as a Regular Tray with no logo", () => {
+    const tray = { ...box, allows_logo: true, custom_price: 90 };
+    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 1, choices: [] }], products: [tray], zone, now });
+    expect(r).toMatchObject({ ok: true, items: [{ logo_path: "", custom_note: "" }], total: 88 });
+    const stray = computeOrderTotals({ lines: [{ productId: "p1", quantity: 1, choices: [], logoPath: "customer-logos/x.png", note: "x" }], products: [tray], zone, now });
+    expect(stray).toMatchObject({ ok: true, items: [{ logo_path: "", custom_note: "" }] });
+  });
+
+  it("never asks a regular product for a logo, even when marked custom", () => {
+    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 1, choices: [], custom: true }], products: [box], zone, now });
+    expect(r).toMatchObject({ ok: true, items: [{ logo_path: "" }] });
   });
 });
 

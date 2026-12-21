@@ -12,8 +12,10 @@ export type PricingProduct = {
   is_active: boolean;
   options: OptionGroup[];
   images: string[];
-  /** Custom tray product: the customer may attach a logo and special requests. */
+  /** Tray product: the customer may order it as a Custom Tray with their logo and special requests. */
   allows_logo?: boolean | undefined;
+  /** What the tray costs as a Custom Tray. Empty means Custom Tray cannot be ordered yet. */
+  custom_price?: number | null | undefined;
 };
 export type PricingZone = { id: string; name_en: string; name_ar: string; fee: number; free_over: number | null };
 export type PricingDiscount = {
@@ -32,7 +34,9 @@ export type CartLine = {
   productId: string;
   quantity: number;
   choices: number[];
-  /** Where the customer's uploaded logo is stored (custom tray products only). */
+  /** True when the customer chose the Custom Tray order type (tray products only). */
+  custom?: boolean | undefined;
+  /** Where the customer's uploaded logo is stored (Custom Tray orders only). */
   logoPath?: string | null | undefined;
   /** The uploaded file's own name, shown back to the customer. Never sent with the order. */
   logoName?: string | null | undefined;
@@ -66,12 +70,13 @@ export type OrderTotals =
       deliveryFee: number;
       total: number;
     }
-  | { ok: false; error: "EMPTY" | "UNAVAILABLE" | "OUT_OF_STOCK" | "LOGO_REQUIRED"; productId?: string };
+  | { ok: false; error: "EMPTY" | "UNAVAILABLE" | "OUT_OF_STOCK" | "LOGO_REQUIRED" | "CUSTOM_UNAVAILABLE"; productId?: string };
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-export function unitPrice(product: Pick<PricingProduct, "price" | "options">, choices: number[]): number {
-  let price = product.price;
+/** A Custom Tray is charged the admin's Custom Tray price; nothing is ever added on top automatically. */
+export function unitPrice(product: Pick<PricingProduct, "price" | "options" | "custom_price">, choices: number[], custom = false): number {
+  let price = custom && typeof product.custom_price === "number" ? product.custom_price : product.price;
   product.options.forEach((group, i) => {
     const choice = group.choices[choices[i] ?? 0];
     if (choice) price += choice.price_delta;
@@ -108,24 +113,27 @@ export function computeOrderTotals(input: {
     const total = (wanted.get(product.id) ?? 0) + line.quantity;
     wanted.set(product.id, total);
     if (total > product.stock) return { ok: false, error: "OUT_OF_STOCK", productId: product.id };
-    // A custom tray cannot be ordered without the customer's logo.
-    if (product.allows_logo && !line.logoPath) return { ok: false, error: "LOGO_REQUIRED", productId: product.id };
+    // Only a tray ordered as a Custom Tray carries a logo, and it cannot be ordered without one.
+    const custom = product.allows_logo === true && line.custom === true;
+    if (custom && typeof product.custom_price !== "number") return { ok: false, error: "CUSTOM_UNAVAILABLE", productId: product.id };
+    if (custom && !line.logoPath) return { ok: false, error: "LOGO_REQUIRED", productId: product.id };
 
     const chosen = product.options.map((group, i) => ({ group, choice: group.choices[line.choices[i] ?? 0] }));
-    const unit = unitPrice(product, line.choices);
+    const unit = unitPrice(product, line.choices, custom);
+    const kind = product.allows_logo ? (custom ? { en: "Custom Tray", ar: "صينية مخصصة" } : { en: "Regular Tray", ar: "صينية عادية" }) : null;
     items.push({
       product_id: product.id,
       name_en: product.name_en,
       name_ar: product.name_ar,
-      options_en: chosen.filter((c) => c.choice).map((c) => `${c.group.name_en}: ${c.choice?.label_en ?? ""}`).join(", "),
-      options_ar: chosen.filter((c) => c.choice).map((c) => `${c.group.name_ar}: ${c.choice?.label_ar ?? ""}`).join("، "),
+      options_en: [...(kind ? [kind.en] : []), ...chosen.filter((c) => c.choice).map((c) => `${c.group.name_en}: ${c.choice?.label_en ?? ""}`)].join(", "),
+      options_ar: [...(kind ? [kind.ar] : []), ...chosen.filter((c) => c.choice).map((c) => `${c.group.name_ar}: ${c.choice?.label_ar ?? ""}`)].join("، "),
       image_url: product.images[0] ?? "",
       unit_price: unit,
       quantity: line.quantity,
       line_total: round2(unit * line.quantity),
-      // A logo or request is kept only for products the admin marked as custom trays.
-      logo_path: product.allows_logo ? (line.logoPath ?? "") : "",
-      custom_note: product.allows_logo ? (line.note ?? "").trim() : "",
+      // A logo or request is kept only for Custom Tray orders; regular products and regular trays never carry one.
+      logo_path: custom ? (line.logoPath ?? "") : "",
+      custom_note: custom ? (line.note ?? "").trim() : "",
     });
   }
 

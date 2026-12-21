@@ -1,0 +1,2 @@
+ALTER TABLE public.products ADD COLUMN custom_price numeric(10,2) CHECK (custom_price IS NULL OR custom_price >= 0);
+COMMENT ON COLUMN public.products.custom_price IS 'Price of the tray when ordered as a Custom Tray. NULL means the Custom Tray option is not available yet.';

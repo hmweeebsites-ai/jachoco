@@ -89,7 +89,7 @@ export function InvoiceSheet({ order, settings, ref }: { order: OrderView; setti
               <td className="px-3 py-3">
                 <span className="font-medium">{item.name_en}</span> / <span dir="rtl" lang="ar">{item.name_ar}</span>
                 {item.options_en && <span className="block text-xs text-muted-foreground">{item.options_en}</span>}
-                {item.logo_path && <span className="block text-xs text-muted-foreground"><Both en="Customer logo attached" ar="شعار العميل مرفق" /></span>}
+                {item.logo_path && <span className="block text-xs text-muted-foreground"><Both en="Custom Tray — customer logo attached" ar="صينية مخصصة — شعار العميل مرفق" /></span>}
                 {item.custom_note && <span className="block text-xs whitespace-pre-line text-muted-foreground" dir="auto">{item.custom_note}</span>}
               </td>
               <td className="px-3 py-3 text-center">{item.quantity}</td>

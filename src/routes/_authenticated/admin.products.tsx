@@ -30,10 +30,10 @@ type Product = Tables<"products">;
 type Draft = {
   id: string | null;
   name_en: string; name_ar: string; description_en: string; description_ar: string;
-  category_id: string; price: string; compare_at_price: string; stock: string; low_stock_threshold: string;
+  category_id: string; price: string; custom_price: string; compare_at_price: string; stock: string; low_stock_threshold: string;
   is_active: boolean; is_featured: boolean; allows_logo: boolean; images: string[]; options: OptionGroup[];
 };
-const emptyDraft: Draft = { id: null, name_en: "", name_ar: "", description_en: "", description_ar: "", category_id: "none", price: "", compare_at_price: "", stock: "0", low_stock_threshold: "5", is_active: true, is_featured: false, allows_logo: false, images: [], options: [] };
+const emptyDraft: Draft = { id: null, name_en: "", name_ar: "", description_en: "", description_ar: "", category_id: "none", price: "", custom_price: "", compare_at_price: "", stock: "0", low_stock_threshold: "5", is_active: true, is_featured: false, allows_logo: false, images: [], options: [] };
 
 function Products() {
   const { tr, lang, pick } = useLang();
@@ -89,7 +89,7 @@ function Products() {
   const edit = (p: Product) =>
     setDraft({
       id: p.id, name_en: p.name_en, name_ar: p.name_ar, description_en: p.description_en, description_ar: p.description_ar,
-      category_id: p.category_id ?? "none", price: String(p.price), compare_at_price: p.compare_at_price === null ? "" : String(p.compare_at_price),
+      category_id: p.category_id ?? "none", price: String(p.price), custom_price: p.custom_price === null ? "" : String(p.custom_price), compare_at_price: p.compare_at_price === null ? "" : String(p.compare_at_price),
       stock: String(p.stock), low_stock_threshold: String(p.low_stock_threshold), is_active: p.is_active, is_featured: p.is_featured, allows_logo: p.allows_logo,
       images: asImages(p.images), options: asOptions(p.options),
     });
@@ -198,6 +198,7 @@ function ProductDialog({ draft, setDraft, categories, onSaved }: { draft: Draft;
       const values = {
         ...names, description_en: draft.description_en.trim(), description_ar: draft.description_ar.trim(),
         category_id: draft.category_id === "none" ? null : draft.category_id, price,
+        custom_price: draft.custom_price.trim() && Number.isFinite(Number(draft.custom_price)) && Number(draft.custom_price) >= 0 ? Number(draft.custom_price) : null,
         compare_at_price: draft.compare_at_price.trim() ? Math.max(0, Number(draft.compare_at_price) || 0) : null,
         stock: Math.max(0, Math.round(Number(draft.stock) || 0)), low_stock_threshold: Math.max(0, Math.round(Number(draft.low_stock_threshold) || 0)),
         is_active: draft.is_active, is_featured: draft.is_featured, allows_logo: draft.allows_logo, images: draft.images as NonNullable<Json>,
@@ -257,8 +258,13 @@ function ProductDialog({ draft, setDraft, categories, onSaved }: { draft: Draft;
           <div className="flex flex-wrap gap-6">
             <label className="flex items-center gap-2 text-sm"><Switch checked={draft.is_active} onCheckedChange={(v) => set({ is_active: v })} /> {tr("Visible in the store", "ظاهر في المتجر")}</label>
             <label className="flex items-center gap-2 text-sm"><Switch checked={draft.is_featured} onCheckedChange={(v) => set({ is_featured: v })} /> {tr("Show on the homepage", "عرض في الصفحة الرئيسية")}</label>
-            <label className="flex items-center gap-2 text-sm"><Switch checked={draft.allows_logo} onCheckedChange={(v) => set({ allows_logo: v })} /> {tr("Custom tray: customer can upload a logo and add special requests", "صينية خاصة: يمكن للعميل رفع شعاره وإضافة طلبات خاصة")}</label>
+            <label className="flex items-center gap-2 text-sm"><Switch checked={draft.allows_logo} onCheckedChange={(v) => set({ allows_logo: v })} /> {tr("This is a tray (Regular Tray / Custom Tray)", "هذا المنتج صينية (عادية / مخصصة)")}</label>
           </div>
+          {draft.allows_logo && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={tr("Custom Tray price (AED)", "سعر الصينية المخصصة (درهم)")} type="number" dir="ltr" value={draft.custom_price} onChange={(v) => set({ custom_price: v })} hint={tr("The price above is the Regular Tray price. Leave this empty to keep Custom Tray unavailable; nothing is added automatically.", "السعر أعلاه هو سعر الصينية العادية. اتركه فارغًا لإبقاء الصينية المخصصة غير متاحة؛ لا يُضاف أي مبلغ تلقائيًا.")} />
+            </div>
+          )}
 
           <div>
             <Label asChild><span>{tr("Photos", "الصور")}</span></Label>

@@ -30,7 +30,7 @@ export async function loadStoreData(): Promise<StoreData> {
     sb.from("categories").select("id, slug, name_en, name_ar, description_en, description_ar, image_url").eq("is_active", true).order("sort_order").order("id"),
     sb
       .from("products")
-      .select("id, category_id, slug, name_en, name_ar, description_en, description_ar, price, compare_at_price, stock, images, options, is_featured, allows_logo")
+      .select("id, category_id, slug, name_en, name_ar, description_en, description_ar, price, compare_at_price, stock, images, options, is_featured, allows_logo, custom_price")
       .eq("is_active", true)
       .order("sort_order")
       .order("id"),
@@ -58,7 +58,7 @@ export type CheckoutInput = {
 async function priceOrder(input: CheckoutInput) {
   const ids = [...new Set(input.lines.map((l) => l.productId))];
   const [products, zones, discount] = await Promise.all([
-    supabaseAdmin.from("products").select("id, name_en, name_ar, price, stock, is_active, options, images, allows_logo").in("id", ids),
+    supabaseAdmin.from("products").select("id, name_en, name_ar, price, stock, is_active, options, images, allows_logo, custom_price").in("id", ids),
     supabaseAdmin.from("delivery_zones").select("id, name_en, name_ar, fee, free_over").eq("is_active", true),
     input.code
       ? supabaseAdmin.from("discounts").select("*").eq("code", input.code.trim().toUpperCase()).maybeSingle()
@@ -212,14 +212,12 @@ export async function downloadMedia(path: string) {
 const LOGO_KINDS: { ext: string; type: string; test: (b: Uint8Array) => boolean }[] = [
   { ext: "png", type: "image/png", test: (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 },
   { ext: "jpg", type: "image/jpeg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
-  { ext: "webp", type: "image/webp", test: (b) => b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50 },
-  { ext: "pdf", type: "application/pdf", test: (b) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 },
 ];
 
 export type LogoUploadResult = { ok: true; path: string } | { ok: false; error: "TYPE" | "SIZE" | "FAILED" };
 
 /**
- * Stores a logo a customer attaches to a custom tray. The file type is decided from the file's own
+ * Stores a logo image (PNG or JPG) a customer attaches to a Custom Tray order. The file type is decided from the file's own
  * first bytes, never from its name, and the file is kept in a folder only the admin can open.
  */
 export async function saveCustomerLogo(file: File, maxBytes: number): Promise<LogoUploadResult> {

@@ -15,6 +15,7 @@ import { LOGO_MAX_BYTES } from "@/lib/checkout-schema";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { StoreLayout } from "@/components/store/StoreLayout";
 
 export const Route = createFileRoute("/product/$slug")({
@@ -68,6 +69,7 @@ function ProductPage() {
   const [logo, setLogo] = useState<{ path: string; name: string } | null>(null);
   const [note, setNote] = useState("");
   const [logoMissing, setLogoMissing] = useState(false);
+  const [custom, setCustom] = useState(false);
   const sendLogo = useServerFn(uploadCustomerLogo);
   const uploadLogo = useMutation({
     mutationFn: async (file: File) => {
@@ -85,7 +87,7 @@ function ProductPage() {
         result.error === "SIZE"
           ? tr("The file is too large. Please choose one under 5 MB.", "الملف كبير جدًا. يرجى اختيار ملف أقل من 5 ميغابايت.")
           : result.error === "TYPE"
-            ? tr("Please upload a PNG, JPG, WEBP or PDF file.", "يرجى رفع ملف بصيغة PNG أو JPG أو WEBP أو PDF.")
+            ? tr("Please upload a PNG or JPG image.", "يرجى رفع صورة بصيغة PNG أو JPG.")
             : tr("The logo could not be uploaded. Please try again.", "تعذر رفع الشعار. حاول مرة أخرى.");
       toast.error(text);
     },
@@ -98,7 +100,9 @@ function ProductPage() {
   const description = pick(product, "description");
   const category = data.categories.find((c) => c.id === product.category_id);
   const picked = product.options.map((_, i) => choices[i] ?? 0);
-  const price = unitPrice(product, picked);
+  const customAvailable = product.allows_logo && product.custom_price !== null;
+  const isCustom = customAvailable && custom;
+  const price = unitPrice(product, picked, isCustom);
   const soldOut = product.stock <= 0;
   const maxQty = Math.min(product.stock, 99);
   const image = product.images[imageIndex] ?? product.images[0];
@@ -145,7 +149,7 @@ function ProductPage() {
             <h1 className="text-4xl text-primary sm:text-5xl">{name}</h1>
             <div className="mt-4 flex items-baseline gap-3">
               <span className="text-2xl font-medium text-foreground">{money(price, lang)}</span>
-              {product.compare_at_price !== null && product.compare_at_price > product.price && (
+              {!isCustom && product.compare_at_price !== null && product.compare_at_price > product.price && (
                 <s className="text-muted-foreground">{money(product.compare_at_price, lang)}</s>
               )}
             </div>
@@ -176,10 +180,27 @@ function ProductPage() {
 
             {product.allows_logo && (
               <fieldset className="mt-7 space-y-4 rounded-md border border-border bg-card p-4">
-                <legend className="px-1 text-sm font-medium text-foreground">{tr("Make it yours", "اجعلها خاصة بك")}</legend>
+                <legend className="px-1 text-sm font-medium text-foreground">{tr("Order type", "نوع الطلب")}</legend>
+                <RadioGroup value={isCustom ? "custom" : "regular"} onValueChange={(v) => { setCustom(v === "custom"); setLogoMissing(false); }} className="grid gap-3 sm:grid-cols-2">
+                  <Label htmlFor="tray-regular" className="flex cursor-pointer items-start gap-3 rounded-md border border-border bg-background p-3 font-normal has-[[data-state=checked]]:border-primary">
+                    <RadioGroupItem id="tray-regular" value="regular" className="mt-0.5" />
+                    <span>
+                      <span className="block font-medium">{tr("Regular Tray", "صينية عادية")} — {money(unitPrice(product, picked), lang)}</span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">{tr("The tray as shown, no logo needed.", "الصينية كما هي، بدون شعار.")}</span>
+                    </span>
+                  </Label>
+                  <Label htmlFor="tray-custom" className={`${customAvailable ? "cursor-pointer" : "cursor-not-allowed opacity-60"} flex items-start gap-3 rounded-md border border-border bg-background p-3 font-normal has-[[data-state=checked]]:border-primary`}>
+                    <RadioGroupItem id="tray-custom" value="custom" className="mt-0.5" disabled={!customAvailable} />
+                    <span>
+                      <span className="block font-medium">{tr("Custom Tray", "صينية مخصصة")}{customAvailable && <> — {money(unitPrice(product, picked, true), lang)}</>}</span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">{customAvailable ? tr("Made with your logo.", "تُحضّر بشعاركم.") : tr("Not available for this tray yet.", "غير متاحة لهذه الصينية حاليًا.")}</span>
+                    </span>
+                  </Label>
+                </RadioGroup>
+                {isCustom && (<>
                 <div>
                   <Label htmlFor="tray-logo">{tr("Your logo", "شعارك")}<span aria-hidden="true" className="text-destructive"> *</span></Label>
-                  <p className="text-xs text-muted-foreground">{tr("PNG, JPG, WEBP or PDF, up to 5 MB.", "PNG أو JPG أو WEBP أو PDF، حتى 5 ميغابايت.")}</p>
+                  <p className="text-xs text-muted-foreground">{tr("PNG or JPG image, up to 5 MB.", "صورة PNG أو JPG، حتى 5 ميغابايت.")}</p>
                   {logo ? (
                     <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm">
                       <FileCheck2 className="size-4 text-forest" />
@@ -198,7 +219,7 @@ function ProductPage() {
                     id="tray-logo"
                     aria-required="true"
                     type="file"
-                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                    accept="image/png,image/jpeg,.png,.jpg,.jpeg"
                     className="sr-only"
                     disabled={uploadLogo.isPending || logo !== null}
                     onChange={(e) => {
@@ -207,12 +228,13 @@ function ProductPage() {
                       if (file) { setLogoMissing(false); uploadLogo.mutate(file); }
                     }}
                   />
-                  {logoMissing && !logo && <p role="alert" className="mt-1 text-sm text-destructive">{tr("Please upload your logo to order this tray.", "يرجى رفع شعارك لطلب هذه الصينية.")}</p>}
+                  {logoMissing && !logo && <p role="alert" className="mt-1 text-sm text-destructive">{tr("Please upload your logo to order a Custom Tray.", "يرجى رفع شعارك لطلب الصينية المخصصة.")}</p>}
                 </div>
                 <div>
                   <Label htmlFor="tray-note">{tr("Special requests and instructions (optional)", "طلبات وتعليمات خاصة (اختياري)")}</Label>
                   <Textarea id="tray-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className="mt-1.5 bg-background" />
                 </div>
+                </>)}
               </fieldset>
             )}
 
@@ -231,7 +253,7 @@ function ProductPage() {
                 className="h-12 flex-1 text-base sm:flex-none sm:px-12"
                 disabled={soldOut || uploadLogo.isPending}
                 onClick={() => {
-                  if (product.allows_logo && !logo) {
+                  if (isCustom && !logo) {
                     setLogoMissing(true);
                     return;
                   }
@@ -239,8 +261,8 @@ function ProductPage() {
                     productId: product.id,
                     quantity,
                     choices: picked,
-                    ...(product.allows_logo && logo ? { logoPath: logo.path, logoName: logo.name } : {}),
-                    ...(product.allows_logo && note.trim() ? { note: note.trim() } : {}),
+                    ...(isCustom && logo ? { custom: true, logoPath: logo.path, logoName: logo.name } : {}),
+                    ...(isCustom && note.trim() ? { note: note.trim() } : {}),
                   });
                   toast.success(tr(`${name} added to your cart`, `تمت إضافة ${name} إلى السلة`));
                 }}

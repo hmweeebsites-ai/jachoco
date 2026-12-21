@@ -29,6 +29,13 @@
       "when": 1797863840832,
       "tag": "0003_rename_order_prefix_to_ja",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797879659526,
+      "tag": "0004_add_custom_tray_price",
+      "breakpoints": true
     }
   ]
 }

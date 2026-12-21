@@ -88,10 +88,10 @@ function Checkout() {
 
   const rows = lines.flatMap((line) => {
     const product = products.find((p) => p.id === line.productId);
-    return product ? [{ line, product, unit: unitPrice(product, line.choices) }] : [];
+    return product ? [{ line, product, unit: unitPrice(product, line.choices, product.allows_logo && line.custom === true) }] : [];
   });
   const validLines = rows.map((r) => r.line);
-  const missingLogo = rows.some((r) => r.product.allows_logo && !r.line.logoPath);
+  const missingLogo = rows.some((r) => r.product.allows_logo && r.line.custom === true && !r.line.logoPath);
   const subtotal = rows.reduce((sum, r) => sum + r.unit * r.line.quantity, 0);
   const zone = zones.find((z) => z.id === form.zoneId) ?? null;
   const discountAmount = applied?.amount ?? 0;
@@ -114,6 +114,7 @@ function Checkout() {
     OUT_OF_STOCK: tr("Some items are no longer available in that quantity. Please review your cart.", "بعض المنتجات لم تعد متوفرة بهذه الكمية. يرجى مراجعة السلة."),
     UNAVAILABLE: tr("An item in your cart is no longer available. Please review your cart.", "أحد المنتجات في سلتك لم يعد متوفرًا. يرجى مراجعة السلة."),
     ZONE_REQUIRED: tr("Please choose your city or emirate.", "يرجى اختيار المدينة أو الإمارة."),
+    CUSTOM_UNAVAILABLE: tr("Custom Tray is not available for an item in your cart. Please remove it and add it again.", "خيار الصينية المخصصة غير متاح لأحد المنتجات في سلتك. يرجى إزالته وإضافته مجددًا."),
     LOGO_REQUIRED: tr("A custom tray in your cart has no logo. Please remove it and add it again with your logo.", "توجد صينية خاصة في سلتك بدون شعار. يرجى إزالتها وإضافتها مجددًا مع شعارك."),
     DISCOUNT_INVALID: tr("The discount code can no longer be used. Please remove it.", "لم يعد رمز الخصم صالحًا. يرجى إزالته."),
   };

@@ -32,7 +32,7 @@ function CartPage() {
   const { lines, ready, setQuantity, remove } = useCart();
   const rows = lines.flatMap((line) => {
     const product = data.products.find((p) => p.id === line.productId);
-    return product ? [{ line, product, unit: unitPrice(product, line.choices) }] : [];
+    return product ? [{ line, product, unit: unitPrice(product, line.choices, product.allows_logo && line.custom === true) }] : [];
   });
   const subtotal = rows.reduce((sum, r) => sum + r.unit * r.line.quantity, 0);
   const tooMany = rows.some((r) => r.line.quantity > r.product.stock);
@@ -71,13 +71,17 @@ function CartPage() {
                     <div className="min-w-0">
                       <h2 className="truncate text-xl text-foreground">{pick(product, "name")}</h2>
                       {options && <p className="text-sm text-muted-foreground">{options}</p>}
-                      {product.allows_logo && line.logoPath && (
+                      {product.allows_logo && <p className="text-sm font-medium text-primary">{line.custom ? tr("Custom Tray", "صينية مخصصة") : tr("Regular Tray", "صينية عادية")}</p>}
+                      {product.allows_logo && line.custom && line.logoPath && (
                         <p className="truncate text-sm text-muted-foreground">{tr("Your logo", "شعارك")}: <span dir="ltr">{line.logoName ?? tr("attached", "مرفق")}</span></p>
                       )}
-                      {product.allows_logo && !line.logoPath && (
-                        <p className="mt-1 text-sm text-destructive">{tr("This tray needs your logo. Please remove it and add it again with your logo.", "هذه الصينية تحتاج شعارك. يرجى إزالتها وإضافتها مجددًا مع شعارك.")}</p>
+                      {product.allows_logo && line.custom && product.custom_price === null && (
+                        <p className="mt-1 text-sm text-destructive">{tr("Custom Tray is not available for this tray right now. Please remove it.", "خيار الصينية المخصصة غير متاح لهذه الصينية حاليًا. يرجى إزالتها.")}</p>
                       )}
-                      {product.allows_logo && line.note && <p className="text-sm whitespace-pre-line text-muted-foreground">{tr("Special requests", "طلبات خاصة")}: {line.note}</p>}
+                      {product.allows_logo && line.custom && !line.logoPath && (
+                        <p className="mt-1 text-sm text-destructive">{tr("A Custom Tray needs your logo. Please remove it and add it again with your logo.", "الصينية المخصصة تحتاج شعارك. يرجى إزالتها وإضافتها مجددًا مع شعارك.")}</p>
+                      )}
+                      {product.allows_logo && line.custom && line.note && <p className="text-sm whitespace-pre-line text-muted-foreground">{tr("Special requests", "طلبات خاصة")}: {line.note}</p>}
                       <p className="mt-1 text-sm text-muted-foreground">{money(unit, lang)}</p>
                       {line.quantity > product.stock && (
                         <p className="mt-1 text-sm text-destructive">

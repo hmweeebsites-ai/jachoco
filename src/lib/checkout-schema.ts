@@ -32,6 +32,7 @@ export const lineSchema = z.object({
   productId: z.string().uuid(),
   quantity: z.number().int().min(1).max(99),
   choices: z.array(z.number().int().min(0).max(50)).max(10),
+  custom: z.boolean().optional(),
   logoPath: z.string().regex(LOGO_PATH).nullable().optional(),
   note: z.string().trim().max(500).optional(),
 });

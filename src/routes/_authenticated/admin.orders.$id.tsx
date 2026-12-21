@@ -71,6 +71,7 @@ function OrderDetails() {
                   <div className="min-w-0">
                     <p className="truncate font-medium">{pick(item, "name")}</p>
                     <p className="text-sm text-muted-foreground">{[pick(item, "options"), `${money(item.unit_price, lang)} × ${item.quantity}`].filter(Boolean).join(" · ")}</p>
+                    {item.logo_path && <p className="mt-1 inline-block rounded-sm bg-gold/30 px-2 py-0.5 text-xs font-medium text-burgundy-deep">{tr("Custom Tray", "صينية مخصصة")}</p>}
                     {item.custom_note && (
                       <p className="mt-2 rounded-md bg-accent px-3 py-2 text-sm whitespace-pre-line"><span className="font-medium">{tr("Special requests", "طلبات خاصة")}:</span> {item.custom_note}</p>
                     )}

@@ -306,6 +306,7 @@ export type Database = {
           category_id: string | null
           compare_at_price: number | null
           created_at: string
+          custom_price: number | null
           description_ar: string
           description_en: string
           id: string
@@ -328,6 +329,7 @@ export type Database = {
           category_id?: string | null
           compare_at_price?: number | null
           created_at?: string
+          custom_price?: number | null
           description_ar?: string
           description_en?: string
           id?: string
@@ -349,6 +351,7 @@ export type Database = {
           category_id?: string | null
           compare_at_price?: number | null
           created_at?: string
+          custom_price?: number | null
           description_ar?: string
           description_en?: string
           id?: string

@@ -18,6 +18,7 @@ export type StoreProduct = {
   options: OptionGroup[];
   is_featured: boolean;
   allows_logo: boolean;
+  custom_price: number | null;
 };
 export type StoreZone = { id: string; name_en: string; name_ar: string; fee: number; free_over: number | null };
 export type StoreData = { settings: SiteSettings; categories: StoreCategory[]; products: StoreProduct[]; zones: StoreZone[] };

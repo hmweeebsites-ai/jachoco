@@ -115,7 +115,7 @@ function OrderPage() {
                 <div className="min-w-0">
                   <p className="truncate text-lg">{pick(item, "name")}</p>
                   <p className="text-sm text-muted-foreground">{[pick(item, "options"), `${money(item.unit_price, lang)} × ${item.quantity}`].filter(Boolean).join(" · ")}</p>
-                  {item.logo_path && <p className="text-sm text-forest">{tr("Your logo is attached", "شعارك مرفق")}</p>}
+                  {item.logo_path && <p className="text-sm text-forest">{tr("Custom Tray — your logo is attached", "صينية مخصصة — شعارك مرفق")}</p>}
                   {item.custom_note && <p className="text-sm whitespace-pre-line text-muted-foreground">{tr("Special requests", "طلبات خاصة")}: {item.custom_note}</p>}
                 </div>
                 <span className="font-medium">{money(item.line_total, lang)}</span>

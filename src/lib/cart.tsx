@@ -31,6 +31,7 @@ function readSaved(): CartLine[] {
         productId: l.productId,
         quantity: Math.min(Math.max(Math.round(Number(l.quantity)) || 1, 1), 99),
         choices: l.choices.map((c) => Number(c) || 0),
+        ...(l.custom === true ? { custom: true } : {}),
         ...(typeof l.logoPath === "string" && LOGO_PATH.test(l.logoPath) ? { logoPath: l.logoPath, logoName: typeof l.logoName === "string" ? l.logoName.slice(0, 120) : null } : {}),
         ...(typeof l.note === "string" && l.note.trim() ? { note: l.note.slice(0, 500) } : {}),
       }));

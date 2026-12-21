@@ -8,6 +8,13 @@
       "when": 1797849382016,
       "tag": "0000_create_store_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797862003704,
+      "tag": "0001_restrict_site_settings_read",
+      "breakpoints": true
     }
   ]
 }

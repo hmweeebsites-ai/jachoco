@@ -25,7 +25,8 @@ function publicClient() {
 export async function loadStoreData(): Promise<StoreData> {
   const sb = publicClient();
   const [settings, categories, products, zones] = await Promise.all([
-    sb.from("site_settings").select("data").eq("id", 1).maybeSingle(),
+    // Settings are admin-only in the database; the server reads them for visitors.
+    supabaseAdmin.from("site_settings").select("data").eq("id", 1).maybeSingle(),
     sb.from("categories").select("id, slug, name_en, name_ar, description_en, description_ar, image_url").eq("is_active", true).order("sort_order").order("id"),
     sb
       .from("products")

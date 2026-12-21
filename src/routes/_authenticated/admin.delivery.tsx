@@ -5,7 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/lib/i18n";
-import { money } from "@/lib/format";
+import { fillNames, money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -31,8 +31,9 @@ function Delivery() {
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      if (!d.name_en.trim() || !d.name_ar.trim()) throw new Error(tr("Enter the area name in both languages.", "أدخل اسم المنطقة باللغتين."));
-      const values = { name_en: d.name_en.trim(), name_ar: d.name_ar.trim(), fee: Math.max(0, Number(d.fee) || 0), free_over: d.free_over.trim() ? Math.max(0, Number(d.free_over) || 0) : null, sort_order: Math.round(Number(d.sort_order) || 0), is_active: d.is_active };
+      const names = fillNames(d.name_en, d.name_ar);
+      if (!names) throw new Error(tr("Enter the area name in at least one language.", "أدخل اسم المنطقة بلغة واحدة على الأقل."));
+      const values = { ...names, fee: Math.max(0, Number(d.fee) || 0), free_over: d.free_over.trim() ? Math.max(0, Number(d.free_over) || 0) : null, sort_order: Math.round(Number(d.sort_order) || 0), is_active: d.is_active };
       const result = d.id ? await supabase.from("delivery_zones").update(values).eq("id", d.id) : await supabase.from("delivery_zones").insert(values);
       if (result.error) throw new Error(tr("The area could not be saved.", "تعذر حفظ المنطقة."));
     },
@@ -99,7 +100,7 @@ function Delivery() {
           <DialogContent className="max-w-xl">
             <DialogHeader>
               <DialogTitle>{draft.id ? tr("Edit delivery area", "تعديل منطقة التوصيل") : tr("Add delivery area", "إضافة منطقة توصيل")}</DialogTitle>
-              <DialogDescription>{tr("Set the fee to 0 for free delivery.", "اجعل الرسوم 0 للتوصيل المجاني.")}</DialogDescription>
+              <DialogDescription>{tr("Only the name is needed, in one language. Leave the fee empty or 0 for free delivery.", "المطلوب هو الاسم فقط بلغة واحدة. اترك الرسوم فارغة أو 0 للتوصيل المجاني.")}</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <BiField label={tr("Area name", "اسم المنطقة")} en={draft.name_en} ar={draft.name_ar} onEn={(v) => set({ name_en: v })} onAr={(v) => set({ name_ar: v })} />

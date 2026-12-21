@@ -22,7 +22,7 @@ export const orderSchema = checkoutSchema.extend({
   email: z.string().trim().email().max(255).nullable(),
   area: z.string().trim().min(2).max(120),
   villa: z.string().trim().min(1).max(40),
-  locationUrl: z.string().trim().max(500).refine((v) => v === "" || /^https?:\/\/[^\s<>"']+$/i.test(v)),
+  locationUrl: z.string().trim().max(500).regex(/^https?:\/\/[^\s<>"']+$/i),
   address: z.string().trim().max(500),
   notes: z.string().trim().max(500),
   paymentMethod: z.enum(["pending", "cod", "bank_transfer"]),

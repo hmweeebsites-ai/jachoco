@@ -67,6 +67,7 @@ function ProductPage() {
   const [choices, setChoices] = useState<number[]>([]);
   const [logo, setLogo] = useState<{ path: string; name: string } | null>(null);
   const [note, setNote] = useState("");
+  const [logoMissing, setLogoMissing] = useState(false);
   const sendLogo = useServerFn(uploadCustomerLogo);
   const uploadLogo = useMutation({
     mutationFn: async (file: File) => {
@@ -175,9 +176,9 @@ function ProductPage() {
 
             {product.allows_logo && (
               <fieldset className="mt-7 space-y-4 rounded-md border border-border bg-card p-4">
-                <legend className="px-1 text-sm font-medium text-foreground">{tr("Make it yours (optional)", "اجعلها خاصة بك (اختياري)")}</legend>
+                <legend className="px-1 text-sm font-medium text-foreground">{tr("Make it yours", "اجعلها خاصة بك")}</legend>
                 <div>
-                  <Label htmlFor="tray-logo">{tr("Your logo", "شعارك")}</Label>
+                  <Label htmlFor="tray-logo">{tr("Your logo", "شعارك")}<span aria-hidden="true" className="text-destructive"> *</span></Label>
                   <p className="text-xs text-muted-foreground">{tr("PNG, JPG, WEBP or PDF, up to 5 MB.", "PNG أو JPG أو WEBP أو PDF، حتى 5 ميغابايت.")}</p>
                   {logo ? (
                     <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm">
@@ -195,6 +196,7 @@ function ProductPage() {
                   )}
                   <input
                     id="tray-logo"
+                    aria-required="true"
                     type="file"
                     accept="image/png,image/jpeg,image/webp,application/pdf"
                     className="sr-only"
@@ -202,12 +204,13 @@ function ProductPage() {
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       e.target.value = "";
-                      if (file) uploadLogo.mutate(file);
+                      if (file) { setLogoMissing(false); uploadLogo.mutate(file); }
                     }}
                   />
+                  {logoMissing && !logo && <p role="alert" className="mt-1 text-sm text-destructive">{tr("Please upload your logo to order this tray.", "يرجى رفع شعارك لطلب هذه الصينية.")}</p>}
                 </div>
                 <div>
-                  <Label htmlFor="tray-note">{tr("Special requests and instructions", "طلبات وتعليمات خاصة")}</Label>
+                  <Label htmlFor="tray-note">{tr("Special requests and instructions (optional)", "طلبات وتعليمات خاصة (اختياري)")}</Label>
                   <Textarea id="tray-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className="mt-1.5 bg-background" />
                 </div>
               </fieldset>
@@ -228,6 +231,10 @@ function ProductPage() {
                 className="h-12 flex-1 text-base sm:flex-none sm:px-12"
                 disabled={soldOut || uploadLogo.isPending}
                 onClick={() => {
+                  if (product.allows_logo && !logo) {
+                    setLogoMissing(true);
+                    return;
+                  }
                   add({
                     productId: product.id,
                     quantity,

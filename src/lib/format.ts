@@ -30,3 +30,11 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
   return base || "item";
 }
+
+/** A name typed in one language is used for both, so the admin never has to fill the second one. Null when both are empty. */
+export function fillNames(en: string, ar: string): { name_en: string; name_ar: string } | null {
+  const e = en.trim();
+  const a = ar.trim();
+  if (!e && !a) return null;
+  return { name_en: e || a, name_ar: a || e };
+}

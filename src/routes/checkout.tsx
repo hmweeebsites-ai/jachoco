@@ -38,6 +38,8 @@ export const Route = createFileRoute("/checkout")({
 
 type Errors = Partial<Record<"name" | "phone" | "email" | "zone" | "area" | "villa" | "location", string>>;
 
+const Star = () => <span aria-hidden="true" className="text-destructive"> *</span>;
+
 function Checkout() {
   const { data } = useSuspenseQuery(storeQuery);
   const { tr, pick, lang } = useLang();
@@ -66,6 +68,7 @@ function Checkout() {
     return product ? [{ line, product, unit: unitPrice(product, line.choices) }] : [];
   });
   const validLines = rows.map((r) => r.line);
+  const missingLogo = rows.some((r) => r.product.allows_logo && !r.line.logoPath);
   const subtotal = rows.reduce((sum, r) => sum + r.unit * r.line.quantity, 0);
   const zone = zones.find((z) => z.id === form.zoneId) ?? null;
   const discountAmount = applied?.amount ?? 0;
@@ -85,6 +88,7 @@ function Checkout() {
     OUT_OF_STOCK: tr("Some items are no longer available in that quantity. Please review your cart.", "بعض المنتجات لم تعد متوفرة بهذه الكمية. يرجى مراجعة السلة."),
     UNAVAILABLE: tr("An item in your cart is no longer available. Please review your cart.", "أحد المنتجات في سلتك لم يعد متوفرًا. يرجى مراجعة السلة."),
     ZONE_REQUIRED: tr("Please choose your city or emirate.", "يرجى اختيار المدينة أو الإمارة."),
+    LOGO_REQUIRED: tr("A custom tray in your cart has no logo. Please remove it and add it again with your logo.", "توجد صينية خاصة في سلتك بدون شعار. يرجى إزالتها وإضافتها مجددًا مع شعارك."),
     DISCOUNT_INVALID: tr("The discount code can no longer be used. Please remove it.", "لم يعد رمز الخصم صالحًا. يرجى إزالته."),
     PAYMENT_METHOD: tr("That payment option is not available. Please refresh the page.", "طريقة الدفع غير متاحة. يرجى تحديث الصفحة."),
   };
@@ -150,11 +154,21 @@ function Checkout() {
         if (field === "email") next.email = tr("Please enter a valid email, or leave it empty.", "يرجى إدخال بريد صحيح أو تركه فارغًا.");
         if (field === "area") next.area = tr("Please enter your area.", "يرجى إدخال المنطقة.");
         if (field === "villa") next.villa = tr("Please enter your villa number.", "يرجى إدخال رقم الفيلا.");
-        if (field === "locationUrl") next.location = tr("Please paste a full map link, or leave it empty.", "يرجى لصق رابط خريطة كامل أو ترك الحقل فارغًا.");
+        if (field === "locationUrl")
+          next.location = form.locationUrl.trim()
+            ? tr("Please paste a full map link.", "يرجى لصق رابط خريطة كامل.")
+            : tr("Please share your location or paste a map link.", "يرجى مشاركة موقعكم أو لصق رابط الخريطة.");
       }
     }
     setErrors(next);
-    if (Object.keys(next).length > 0 || !parsed.success) return;
+    if (Object.keys(next).length > 0 || !parsed.success) {
+      toast.error(tr("Please complete the required fields.", "يرجى إكمال الحقول المطلوبة."));
+      return;
+    }
+    if (missingLogo) {
+      toast.error(orderErrorText["LOGO_REQUIRED"] ?? "");
+      return;
+    }
     place.mutate(parsed.data);
   }
 
@@ -214,14 +228,14 @@ function Checkout() {
             <fieldset className="space-y-4">
               <legend className="text-2xl text-primary">{tr("Your details", "بياناتك")}</legend>
               <div>
-                <Label htmlFor="name">{tr("Full name", "الاسم الكامل")}</Label>
-                <Input id="name" autoComplete="name" maxLength={100} className="mt-1.5 bg-card" {...field("name")} />
+                <Label htmlFor="name">{tr("Full name", "الاسم الكامل")}<Star /></Label>
+                <Input id="name" aria-required="true" autoComplete="name" maxLength={100} className="mt-1.5 bg-card" {...field("name")} />
                 {err("name")}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="phone">{tr("Phone number", "رقم الهاتف")}</Label>
-                  <Input id="phone" type="tel" dir="ltr" autoComplete="tel" placeholder="+971 5X XXX XXXX" maxLength={20} className="mt-1.5 bg-card" {...field("phone")} />
+                  <Label htmlFor="phone">{tr("Phone number", "رقم الهاتف")}<Star /></Label>
+                  <Input id="phone" aria-required="true" type="tel" dir="ltr" autoComplete="tel" placeholder="+971 5X XXX XXXX" maxLength={20} className="mt-1.5 bg-card" {...field("phone")} />
                   {err("phone")}
                 </div>
                 <div>
@@ -236,7 +250,7 @@ function Checkout() {
               <legend className="text-2xl text-primary">{tr("Delivery", "التوصيل")}</legend>
               {zones.length > 0 && (
                 <div>
-                  <Label htmlFor="zone">{tr("City / emirate", "المدينة / الإمارة")}</Label>
+                  <Label htmlFor="zone">{tr("City / emirate", "المدينة / الإمارة")}<Star /></Label>
                   <Select value={form.zoneId} onValueChange={(v) => { setForm((f) => ({ ...f, zoneId: v })); clearError("zone"); }}>
                     <SelectTrigger id="zone" className="mt-1.5 bg-card">
                       <SelectValue placeholder={tr("Choose your city or emirate", "اختر المدينة أو الإمارة")} />
@@ -254,21 +268,21 @@ function Checkout() {
               )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="area">{tr("Area", "المنطقة")}</Label>
-                  <Input id="area" maxLength={120} autoComplete="address-level2" className="mt-1.5 bg-card" {...field("area")} />
+                  <Label htmlFor="area">{tr("Area", "المنطقة")}<Star /></Label>
+                  <Input id="area" aria-required="true" maxLength={120} autoComplete="address-level2" className="mt-1.5 bg-card" {...field("area")} />
                   {err("area")}
                 </div>
                 <div>
-                  <Label htmlFor="villa">{tr("Villa number", "رقم الفيلا")}</Label>
-                  <Input id="villa" maxLength={40} className="mt-1.5 bg-card" {...field("villa")} />
+                  <Label htmlFor="villa">{tr("Villa number", "رقم الفيلا")}<Star /></Label>
+                  <Input id="villa" aria-required="true" maxLength={40} className="mt-1.5 bg-card" {...field("villa")} />
                   {err("villa")}
                 </div>
               </div>
               <div>
-                <Label htmlFor="location">{tr("Delivery location", "موقع التوصيل")}</Label>
+                <Label htmlFor="location">{tr("Delivery location", "موقع التوصيل")}<Star /></Label>
                 <p className="text-xs text-muted-foreground">{tr("Share your current location, or paste a map link (for example from Google Maps).", "شاركوا موقعكم الحالي، أو الصقوا رابط الخريطة (مثلًا من خرائط Google).")}</p>
                 <div className="mt-1.5 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                  <Input id="location" type="url" dir="ltr" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" className="bg-card" {...field("locationUrl")} />
+                  <Input id="location" aria-required="true" type="url" dir="ltr" inputMode="url" maxLength={500} placeholder="https://maps.app.goo.gl/…" className="bg-card" {...field("locationUrl")} />
                   <Button type="button" variant="outline" disabled={locating} onClick={shareLocation}>
                     {locating ? <Loader2 className="animate-spin" /> : <MapPin />} {tr("Share my location", "مشاركة موقعي")}
                   </Button>
@@ -358,6 +372,7 @@ function Checkout() {
             <Button type="submit" size="lg" className="mt-6 h-12 w-full text-base" disabled={place.isPending || !ready}>
               {place.isPending && <Loader2 className="animate-spin" />} {tr("Place order", "إرسال الطلب")}
             </Button>
+            <p className="mt-3 text-xs text-muted-foreground"><span aria-hidden="true" className="text-destructive">*</span> {tr("Required field", "حقل مطلوب")}</p>
           </aside>
         </form>
       </section>

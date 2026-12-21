@@ -74,6 +74,9 @@ function CartPage() {
                       {product.allows_logo && line.logoPath && (
                         <p className="truncate text-sm text-muted-foreground">{tr("Your logo", "شعارك")}: <span dir="ltr">{line.logoName ?? tr("attached", "مرفق")}</span></p>
                       )}
+                      {product.allows_logo && !line.logoPath && (
+                        <p className="mt-1 text-sm text-destructive">{tr("This tray needs your logo. Please remove it and add it again with your logo.", "هذه الصينية تحتاج شعارك. يرجى إزالتها وإضافتها مجددًا مع شعارك.")}</p>
+                      )}
                       {product.allows_logo && line.note && <p className="text-sm whitespace-pre-line text-muted-foreground">{tr("Special requests", "طلبات خاصة")}: {line.note}</p>}
                       <p className="mt-1 text-sm text-muted-foreground">{money(unit, lang)}</p>
                       {line.quantity > product.stock && (

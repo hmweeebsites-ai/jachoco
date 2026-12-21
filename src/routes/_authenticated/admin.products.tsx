@@ -11,7 +11,7 @@ import { asImages, asOptions } from "@/lib/catalog";
 import type { OptionGroup } from "@/lib/pricing";
 import { useLang } from "@/lib/i18n";
 import { downloadCsv } from "@/lib/csv";
-import { money, slugify } from "@/lib/format";
+import { fillNames, money, slugify } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -192,10 +192,11 @@ function ProductDialog({ draft, setDraft, categories, onSaved }: { draft: Draft;
   const save = useMutation({
     mutationFn: async () => {
       const price = Number(draft.price);
-      if (!draft.name_en.trim() || !draft.name_ar.trim()) throw new Error(tr("Enter the product name in both languages.", "أدخل اسم المنتج باللغتين."));
+      const names = fillNames(draft.name_en, draft.name_ar);
+      if (!names) throw new Error(tr("Enter the product name in at least one language.", "أدخل اسم المنتج بلغة واحدة على الأقل."));
       if (!draft.price.trim() || !Number.isFinite(price) || price < 0) throw new Error(tr("Enter a valid price.", "أدخل سعرًا صحيحًا."));
       const values = {
-        name_en: draft.name_en.trim(), name_ar: draft.name_ar.trim(), description_en: draft.description_en.trim(), description_ar: draft.description_ar.trim(),
+        ...names, description_en: draft.description_en.trim(), description_ar: draft.description_ar.trim(),
         category_id: draft.category_id === "none" ? null : draft.category_id, price,
         compare_at_price: draft.compare_at_price.trim() ? Math.max(0, Number(draft.compare_at_price) || 0) : null,
         stock: Math.max(0, Math.round(Number(draft.stock) || 0)), low_stock_threshold: Math.max(0, Math.round(Number(draft.low_stock_threshold) || 0)),
@@ -204,7 +205,7 @@ function ProductDialog({ draft, setDraft, categories, onSaved }: { draft: Draft;
       };
       const result = draft.id
         ? await supabase.from("products").update(values).eq("id", draft.id)
-        : await supabase.from("products").insert({ ...values, slug: `${slugify(draft.name_en)}-${crypto.randomUUID().slice(0, 4)}` });
+        : await supabase.from("products").insert({ ...values, slug: `${slugify(names.name_en)}-${crypto.randomUUID().slice(0, 4)}` });
       if (result.error) throw new Error(tr("The product could not be saved.", "تعذر حفظ المنتج."));
     },
     onSuccess: async () => { toast.success(tr("Product saved", "تم حفظ المنتج")); await onSaved(); setDraft(null); },
@@ -232,7 +233,7 @@ function ProductDialog({ draft, setDraft, categories, onSaved }: { draft: Draft;
       <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{draft.id ? tr("Edit product", "تعديل المنتج") : tr("Add product", "إضافة منتج")}</DialogTitle>
-          <DialogDescription>{tr("Fill in both languages so every customer sees the product in their language.", "املأ اللغتين ليرى كل عميل المنتج بلغته.")}</DialogDescription>
+          <DialogDescription>{tr("Only a name (in one language) and a price are needed; everything else is optional. A name typed in one language is shown in both.", "المطلوب فقط اسم (بلغة واحدة) وسعر، وكل ما عداه اختياري. الاسم المكتوب بلغة واحدة يظهر في اللغتين.")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-5">
           <BiField label={tr("Name", "الاسم")} en={draft.name_en} ar={draft.name_ar} onEn={(v) => set({ name_en: v })} onAr={(v) => set({ name_ar: v })} />

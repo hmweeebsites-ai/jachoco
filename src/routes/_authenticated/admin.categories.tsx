@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { removeImage } from "@/lib/admin";
 import { useLang } from "@/lib/i18n";
-import { slugify } from "@/lib/format";
+import { fillNames, slugify } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -32,9 +32,10 @@ function Categories() {
   });
   const save = useMutation({
     mutationFn: async (d: Draft) => {
-      if (!d.name_en.trim() || !d.name_ar.trim()) throw new Error(tr("Enter the category name in both languages.", "أدخل اسم الفئة باللغتين."));
-      const values = { name_en: d.name_en.trim(), name_ar: d.name_ar.trim(), description_en: d.description_en.trim(), description_ar: d.description_ar.trim(), image_url: d.image_url, sort_order: Math.round(Number(d.sort_order) || 0), is_active: d.is_active };
-      const result = d.id ? await supabase.from("categories").update(values).eq("id", d.id) : await supabase.from("categories").insert({ ...values, slug: `${slugify(d.name_en)}-${crypto.randomUUID().slice(0, 4)}` });
+      const names = fillNames(d.name_en, d.name_ar);
+      if (!names) throw new Error(tr("Enter the category name in at least one language.", "أدخل اسم الفئة بلغة واحدة على الأقل."));
+      const values = { ...names, description_en: d.description_en.trim(), description_ar: d.description_ar.trim(), image_url: d.image_url, sort_order: Math.round(Number(d.sort_order) || 0), is_active: d.is_active };
+      const result = d.id ? await supabase.from("categories").update(values).eq("id", d.id) : await supabase.from("categories").insert({ ...values, slug: `${slugify(names.name_en)}-${crypto.randomUUID().slice(0, 4)}` });
       if (result.error) throw new Error(tr("The category could not be saved.", "تعذر حفظ الفئة."));
     },
     onSuccess: async () => { toast.success(tr("Category saved", "تم حفظ الفئة")); await refresh(); setDraft(null); },
@@ -90,7 +91,7 @@ function Categories() {
           <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{draft.id ? tr("Edit category", "تعديل الفئة") : tr("Add category", "إضافة فئة")}</DialogTitle>
-              <DialogDescription>{tr("The name appears in the store menu and on the homepage.", "يظهر الاسم في قائمة المتجر وفي الصفحة الرئيسية.")}</DialogDescription>
+              <DialogDescription>{tr("The name appears in the store menu and on the homepage. Only the name is needed, in one language; everything else is optional.", "يظهر الاسم في قائمة المتجر وفي الصفحة الرئيسية. المطلوب هو الاسم فقط بلغة واحدة، وكل ما عداه اختياري.")}</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <BiField label={tr("Name", "الاسم")} en={draft.name_en} ar={draft.name_ar} onEn={(v) => set({ name_en: v })} onAr={(v) => set({ name_ar: v })} />

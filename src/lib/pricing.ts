@@ -66,7 +66,7 @@ export type OrderTotals =
       deliveryFee: number;
       total: number;
     }
-  | { ok: false; error: "EMPTY" | "UNAVAILABLE" | "OUT_OF_STOCK"; productId?: string };
+  | { ok: false; error: "EMPTY" | "UNAVAILABLE" | "OUT_OF_STOCK" | "LOGO_REQUIRED"; productId?: string };
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
@@ -108,6 +108,8 @@ export function computeOrderTotals(input: {
     const total = (wanted.get(product.id) ?? 0) + line.quantity;
     wanted.set(product.id, total);
     if (total > product.stock) return { ok: false, error: "OUT_OF_STOCK", productId: product.id };
+    // A custom tray cannot be ordered without the customer's logo.
+    if (product.allows_logo && !line.logoPath) return { ok: false, error: "LOGO_REQUIRED", productId: product.id };
 
     const chosen = product.options.map((group, i) => ({ group, choice: group.choices[line.choices[i] ?? 0] }));
     const unit = unitPrice(product, line.choices);

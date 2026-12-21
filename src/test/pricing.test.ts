@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { fillNames } from "@/lib/format";
+import { orderSchema } from "@/lib/checkout-schema";
 import { computeOrderTotals, type PricingDiscount, type PricingProduct, type PricingZone } from "@/lib/pricing";
 
 const box: PricingProduct = { id: "p1", name_en: "Crunchy", name_ar: "كرانشي", price: 68, stock: 5, is_active: true, options: [], images: [] };
@@ -59,5 +61,37 @@ describe("order pricing", () => {
     expect(plain).toMatchObject({ ok: true, items: [{ logo_path: "", custom_note: "" }] });
     const tray = computeOrderTotals({ lines: [line], products: [{ ...box, allows_logo: true }], zone, now });
     expect(tray).toMatchObject({ ok: true, items: [{ logo_path: "customer-logos/x.png", custom_note: "Gold ribbon" }], total: 88 });
+  });
+
+  it("refuses a custom tray without the customer's logo", () => {
+    const r = computeOrderTotals({ lines: [{ productId: "p1", quantity: 1, choices: [] }], products: [{ ...box, allows_logo: true }], zone, now });
+    expect(r).toEqual({ ok: false, error: "LOGO_REQUIRED", productId: "p1" });
+  });
+});
+
+describe("checkout required fields", () => {
+  const order = {
+    lines: [{ productId: "00000000-0000-4000-8000-000000000001", quantity: 1, choices: [] }], zoneId: null, code: null,
+    name: "Hassan Mohamed", phone: "+971 50 123 4567", email: null, area: "Al Barsha", villa: "12",
+    locationUrl: "https://maps.app.goo.gl/abc", address: "", notes: "", paymentMethod: "pending", language: "en",
+  };
+  it("accepts an order with every required field", () => {
+    expect(orderSchema.safeParse(order).success).toBe(true);
+  });
+  it.each(["name", "phone", "area", "villa", "locationUrl"])("refuses an order with an empty %s", (field) => {
+    const r = orderSchema.safeParse({ ...order, [field]: "  " });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => i.path[0])).toEqual([field]);
+  });
+});
+
+describe("admin names", () => {
+  it("uses the one filled language for both", () => {
+    expect(fillNames("", " صينية ")).toEqual({ name_en: "صينية", name_ar: "صينية" });
+    expect(fillNames("Tray", "")).toEqual({ name_en: "Tray", name_ar: "Tray" });
+    expect(fillNames("Tray", "صينية")).toEqual({ name_en: "Tray", name_ar: "صينية" });
+  });
+  it("needs at least one name", () => {
+    expect(fillNames(" ", "")).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Instagram, Mail, Menu, Phone, ShoppingBag, X } from "lucide-react";
-import pattern from "@/assets/cacao-pattern.webp.asset.json";
+import pattern from "@/assets/cacao-leaves-pattern.webp.asset.json";
 import { storeQuery } from "@/lib/store.queries";
 import { useLang } from "@/lib/i18n";
 import { useCart } from "@/lib/cart";
@@ -87,7 +87,7 @@ export function StoreLayout({ children }: { children: ReactNode }) {
 
       <footer className="mt-20 bg-primary text-primary-foreground">
         <div className="h-16 bg-cream" aria-hidden>
-          <div className="h-full w-full bg-repeat-x mix-blend-multiply" style={{ backgroundImage: `url(${pattern.url})`, backgroundSize: "auto 190%", backgroundPosition: "center" }} />
+          <div className="h-full w-full bg-repeat-x" style={{ backgroundImage: `url(${pattern.url})`, backgroundSize: "auto 190%", backgroundPosition: "center" }} />
         </div>
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-3">
           <div>

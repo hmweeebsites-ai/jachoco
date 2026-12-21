@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import corner from "@/assets/botanical-corner.webp.asset.json";
-import pattern from "@/assets/cacao-pattern.webp.asset.json";
+import corner from "@/assets/cacao-corner.webp.asset.json";
+import pattern from "@/assets/cacao-leaves-pattern.webp.asset.json";
 import { storeQuery } from "@/lib/store.queries";
 import { useLang } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -35,12 +35,12 @@ function Home() {
     <StoreLayout>
       {/* Hero */}
       <section className="relative overflow-hidden">
-        <img src={corner.url} alt="" aria-hidden className="pointer-events-none absolute -start-6 -top-6 w-40 mix-blend-multiply sm:w-56 lg:w-72 rtl:-scale-x-100" />
+        <img src={corner.url} alt="" aria-hidden className="pointer-events-none absolute -start-6 -top-6 w-40 sm:w-56 lg:w-72 rtl:-scale-x-100" />
         <img
           src={corner.url}
           alt=""
           aria-hidden
-          className="pointer-events-none absolute -bottom-8 -end-6 hidden w-56 rotate-180 mix-blend-multiply md:block lg:w-64 rtl:-scale-x-100"
+          className="pointer-events-none absolute -bottom-8 -end-6 hidden w-56 rotate-180 md:block lg:w-64 rtl:-scale-x-100"
         />
         <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-24 md:grid-cols-2 md:pb-24 md:pt-20">
           <div className="text-center md:text-start">
@@ -84,7 +84,7 @@ function Home() {
                   <img src={c.image_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-90 transition-transform duration-700 group-hover:scale-105" />
                 ) : (
                   <div
-                    className="absolute inset-0 opacity-25 mix-blend-multiply transition-opacity group-hover:opacity-40"
+                    className="absolute inset-0 opacity-25 transition-opacity group-hover:opacity-40"
                     style={{ backgroundImage: `url(${pattern.url})`, backgroundSize: "520px auto" }}
                     aria-hidden
                   />

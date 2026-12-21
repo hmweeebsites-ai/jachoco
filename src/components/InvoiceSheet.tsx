@@ -10,7 +10,7 @@ const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "medi
 function Both({ en, ar, className }: { en: string; ar: string; className?: string }) {
   return (
     <span className={className}>
-      {en} <span dir="rtl" lang="ar">/ {ar}</span>
+      {en} / <span dir="rtl" lang="ar">{ar}</span>
     </span>
   );
 }
@@ -84,7 +84,7 @@ export function InvoiceSheet({ order, settings, ref }: { order: OrderView; setti
           {order.items.map((item, i) => (
             <tr key={i} className="border-b border-border">
               <td className="px-3 py-3">
-                <span className="font-medium">{item.name_en}</span> <span dir="rtl" lang="ar">/ {item.name_ar}</span>
+                <span className="font-medium">{item.name_en}</span> / <span dir="rtl" lang="ar">{item.name_ar}</span>
                 {item.options_en && <span className="block text-xs text-muted-foreground">{item.options_en}</span>}
               </td>
               <td className="px-3 py-3 text-center">{item.quantity}</td>

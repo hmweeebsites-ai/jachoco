@@ -5,7 +5,9 @@ import { asImages, asOptions, type OrderView, type StoreData } from "./catalog";
 import { computeOrderTotals, type CartLine, type DiscountProblem, type PricingDiscount } from "./pricing";
 import { resolveSettings } from "./settings";
 import { OWNER_EMAIL } from "./owner";
+import { CHECKOUT_PAYMENT_METHODS, type CheckoutPaymentMethod } from "./checkout-schema";
 import { resolveNotificationSettings } from "./notify";
+import { onlinePaymentReady, startPayment } from "./ziina.server";
 
 /** Reads only what visitors are allowed to see (active products, categories, zones, settings). */
 function publicClient() {
@@ -25,7 +27,7 @@ function publicClient() {
 
 export async function loadStoreData(): Promise<StoreData> {
   const sb = publicClient();
-  const [settings, categories, products, zones] = await Promise.all([
+  const [settings, categories, products, zones, onlinePayment] = await Promise.all([
     // Settings are admin-only in the database; the server reads them for visitors.
     supabaseAdmin.from("site_settings").select("data").eq("id", 1).maybeSingle(),
     sb.from("categories").select("id, slug, name_en, name_ar, description_en, description_ar, image_url").eq("is_active", true).order("sort_order").order("id"),
@@ -36,6 +38,7 @@ export async function loadStoreData(): Promise<StoreData> {
       .order("sort_order")
       .order("id"),
     sb.from("delivery_zones").select("id, name_en, name_ar, fee, free_over").eq("is_active", true).order("sort_order").order("id"),
+    onlinePaymentReady(),
   ]);
   const failed = settings.error ?? categories.error ?? products.error ?? zones.error;
   if (failed) {
@@ -47,6 +50,7 @@ export async function loadStoreData(): Promise<StoreData> {
     categories: categories.data ?? [],
     products: (products.data ?? []).map((p) => ({ ...p, images: asImages(p.images), options: asOptions(p.options) })),
     zones: zones.data ?? [],
+    onlinePayment,
   };
 }
 
@@ -101,18 +105,21 @@ export type PlaceOrderInput = CheckoutInput & {
   locationUrl: string;
   address: string;
   notes: string;
-  paymentMethod: "bank_transfer";
+  paymentMethod: CheckoutPaymentMethod;
   language: "en" | "ar";
 };
-export type PlaceOrderResult = { ok: true; token: string; orderNumber: string } | { ok: false; error: string; productId?: string };
+/** payUrl is Ziina's payment page for a card order; without it the customer pays from their order page. */
+export type PlaceOrderResult = { ok: true; token: string; orderNumber: string; payUrl: string | null } | { ok: false; error: string; productId?: string };
 
-export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult> {
+export async function placeOrder(input: PlaceOrderInput, origin: string | null = null): Promise<PlaceOrderResult> {
   const { totals, zone, zoneRequired, discountId } = await priceOrder(input);
   if (!totals.ok) return { ok: false, error: totals.error, ...(totals.productId ? { productId: totals.productId } : {}) };
   if (zoneRequired && !zone) return { ok: false, error: "ZONE_REQUIRED" };
   if (totals.discountProblem) return { ok: false, error: "DISCOUNT_INVALID" };
 
-  // Bank transfer is the only way to pay; the order stays unpaid until the admin marks it paid.
+  // Every order starts unpaid. A bank transfer is marked paid by the admin; a card payment only after Ziina confirms it.
+  if (!CHECKOUT_PAYMENT_METHODS.includes(input.paymentMethod)) return { ok: false, error: "METHOD_UNAVAILABLE" };
+  if (input.paymentMethod === "online" && (!(await onlinePaymentReady()) || totals.total < 2)) return { ok: false, error: "ONLINE_UNAVAILABLE" };
 
   const payload = {
     customer_name: input.name,
@@ -152,7 +159,17 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   } catch (e) {
     console.error("order notifications failed", e);
   }
-  return { ok: true, token: result.public_token, orderNumber: result.order_number };
+  let payUrl: string | null = null;
+  if (input.paymentMethod === "online") {
+    // The order is saved first, waiting for payment. If the payment page cannot be opened now, the customer pays from the order page.
+    try {
+      const started = await startPayment(result.public_token, origin);
+      if (started.ok) payUrl = started.url;
+    } catch (e) {
+      console.error("startPayment failed", e);
+    }
+  }
+  return { ok: true, token: result.public_token, orderNumber: result.order_number, payUrl };
 }
 
 /** The order link holds an unguessable token; knowing it is what lets a customer see their order. */

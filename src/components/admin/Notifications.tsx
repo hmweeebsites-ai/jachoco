@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, BellRing, PackageMinus, PackageX, ShoppingBag, XCircle } from "lucide-react";
+import { Bell, BellRing, CreditCard, PackageMinus, PackageX, ShoppingBag, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchNotificationSettings, fetchNotifications, fetchUnreadCount, markRead, type AdminNotification } from "@/lib/admin-notifications";
@@ -12,7 +12,7 @@ import { dateTime } from "@/lib/format";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StatusBadge } from "@/components/admin/ui";
 
-const ICON: Record<string, typeof Bell> = { new_order: ShoppingBag, status_change: BellRing, cancelled: XCircle, low_stock: PackageMinus, out_of_stock: PackageX };
+const ICON: Record<string, typeof Bell> = { new_order: ShoppingBag, paid: CreditCard, status_change: BellRing, cancelled: XCircle, low_stock: PackageMinus, out_of_stock: PackageX };
 
 /** Live data when the order or product still exists, otherwise what was recorded when the event happened. */
 function liveData(n: AdminNotification): NotificationData {

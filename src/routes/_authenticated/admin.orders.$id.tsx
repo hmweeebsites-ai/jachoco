@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Loading, LoadError, Panel, StatusBadge } from "@/components/admin/ui";
 import { InvoiceActions } from "@/components/InvoiceActions";
+import { PaymentRecords } from "@/components/admin/PaymentRecords";
 
 /** The usual next step for each status, offered as one button. */
 const NEXT_STEP: Record<string, { to: string; en: string; ar: string; hintEn: string; hintAr: string }> = {
@@ -76,6 +77,7 @@ function OrderDetails() {
         <p className="font-medium text-primary">
           {next ? tr(next.hintEn, next.hintAr) : o.status === "delivered" ? tr("Delivered. This order is complete.", "تم التوصيل. هذا الطلب مكتمل.") : tr("This order is cancelled. Its products are back in stock.", "هذا الطلب ملغي. عادت منتجاته إلى المخزون.")}
         </p>
+        {o.payment_method === "online" && o.payment_status === "unpaid" && o.status !== "cancelled" && <p className="mt-1 text-sm font-medium text-destructive">{tr("Not paid yet: the customer has not completed the card payment. Wait for the payment before preparing this order.", "غير مدفوع بعد: لم يُكمل العميل الدفع بالبطاقة. انتظر الدفع قبل تحضير هذا الطلب.")}</p>}
         {hasCustomTray && <p className="mt-1 text-sm">{tr("This order has a Custom Tray: the customer's logo is under Products below.", "في هذا الطلب صينية مخصصة: شعار العميل موجود في قسم المنتجات أدناه.")}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
           {next && <Button disabled={update.isPending} onClick={() => update.mutate({ status: next.to })}><Check /> {tr(next.en, next.ar)}</Button>}
@@ -161,6 +163,7 @@ function OrderDetails() {
             </Select>
           </Panel>
           <Panel title={tr("Payment", "الدفع")} hint={tr("Record how the customer paid and whether the money was received. This appears on the invoice.", "سجّل طريقة دفع العميل وهل تم استلام المبلغ. يظهر ذلك في الفاتورة.")}>
+            <PaymentRecords orderId={id} token={o.public_token} online={o.payment_method === "online"} />
             <div className="space-y-4">
               <div>
                 <Label>{tr("Payment method", "طريقة الدفع")}</Label>

@@ -23,7 +23,17 @@ export const PAYMENT_METHOD_LABEL: Record<string, Bi> = {
   pending: { en: "To be arranged", ar: "يُحدد لاحقًا" },
   cod: { en: "Cash on delivery", ar: "الدفع نقدًا عند الاستلام" },
   bank_transfer: { en: "Bank transfer", ar: "تحويل بنكي" },
-  online: { en: "Online payment", ar: "دفع إلكتروني" },
+  online: { en: "Card payment (Ziina)", ar: "دفع بالبطاقة (Ziina)" },
+};
+
+/** One card payment attempt, as the admin reads it. */
+export const PAYMENT_ATTEMPT_LABEL: Record<string, Bi> = {
+  creating: { en: "Pending", ar: "قيد الانتظار" },
+  pending: { en: "Pending", ar: "قيد الانتظار" },
+  paid: { en: "Paid", ar: "مدفوع" },
+  failed: { en: "Failed", ar: "فشل" },
+  cancelled: { en: "Cancelled", ar: "ملغي" },
+  review: { en: "Needs checking", ar: "يحتاج مراجعة" },
 };
 
 export function bi(map: Record<string, Bi>, key: string): Bi {

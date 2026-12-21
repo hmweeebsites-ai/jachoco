@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, MapPin } from "lucide-react";
+import { CreditCard, Loader2, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import type { z } from "zod";
 import { storeQuery } from "@/lib/store.queries";
@@ -17,7 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { bankTransferText } from "@/lib/settings";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SectionTitle, StoreLayout } from "@/components/store/StoreLayout";
 
@@ -54,7 +53,7 @@ function Checkout() {
   const queryClient = useQueryClient();
   const quote = useServerFn(getQuote);
   const submit = useServerFn(submitOrder);
-  const { settings, zones, products } = data;
+  const { zones, products } = data;
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [remember, setRemember] = useState(false);
@@ -84,7 +83,8 @@ function Checkout() {
   const [codeInput, setCodeInput] = useState("");
   const [applied, setApplied] = useState<{ code: string; amount: number } | null>(null);
   const [codeError, setCodeError] = useState("");
-  const bank = bankTransferText(settings.payment, lang);
+  const [leaving, setLeaving] = useState(false);
+  const canPay = data.onlinePayment;
 
   const rows = lines.flatMap((line) => {
     const product = products.find((p) => p.id === line.productId);
@@ -116,6 +116,8 @@ function Checkout() {
     ZONE_REQUIRED: tr("Please choose your city or emirate.", "يرجى اختيار المدينة أو الإمارة."),
     CUSTOM_UNAVAILABLE: tr("Custom Tray is not available for an item in your cart. Please remove it and add it again.", "خيار الصينية المخصصة غير متاح لأحد المنتجات في سلتك. يرجى إزالته وإضافته مجددًا."),
     LOGO_REQUIRED: tr("A custom tray in your cart has no logo. Please remove it and add it again with your logo.", "توجد صينية خاصة في سلتك بدون شعار. يرجى إزالتها وإضافتها مجددًا مع شعارك."),
+    ONLINE_UNAVAILABLE: tr("Card payment is not available right now, so the order was not placed. Please contact us.", "الدفع بالبطاقة غير متاح حاليًا، لذلك لم يُرسل الطلب. يرجى التواصل معنا."),
+    METHOD_UNAVAILABLE: tr("Card payment is not available right now, so the order was not placed. Please contact us.", "الدفع بالبطاقة غير متاح حاليًا، لذلك لم يُرسل الطلب. يرجى التواصل معنا."),
     DISCOUNT_INVALID: tr("The discount code can no longer be used. Please remove it.", "لم يعد رمز الخصم صالحًا. يرجى إزالته."),
   };
 
@@ -152,7 +154,13 @@ function Checkout() {
       } catch {
         // Saving is a convenience; the order itself is already placed.
       }
+      // The order is saved and waiting for payment: the cart is emptied so paying again never makes a second order.
+      if (result.payUrl) setLeaving(true);
       clear();
+      if (result.payUrl) {
+        window.location.assign(result.payUrl);
+        return;
+      }
       await queryClient.invalidateQueries({ queryKey: storeQuery.queryKey });
       await navigate({ to: "/order/$token", params: { token: result.token } });
     },
@@ -173,7 +181,7 @@ function Checkout() {
       locationUrl: form.locationUrl,
       address: form.address,
       notes: form.notes,
-      paymentMethod: "bank_transfer",
+      paymentMethod: "online",
       language: lang,
     });
     const next: Errors = {};
@@ -237,6 +245,18 @@ function Checkout() {
     },
   });
   const err = (key: keyof Errors) => (errors[key] ? <p className="mt-1 text-sm text-destructive">{errors[key]}</p> : null);
+
+  if (leaving) {
+    return (
+      <StoreLayout>
+        <section className="mx-auto max-w-xl px-4 py-24 text-center" role="status">
+          <Loader2 className="mx-auto size-10 animate-spin text-primary" />
+          <h1 className="mt-6 text-3xl text-primary">{tr("Taking you to secure payment…", "جارٍ نقلكم إلى الدفع الآمن…")}</h1>
+          <p className="mt-3 text-muted-foreground">{tr("Your order is saved. Please do not close this page.", "تم حفظ طلبكم. يرجى عدم إغلاق هذه الصفحة.")}</p>
+        </section>
+      </StoreLayout>
+    );
+  }
 
   if (ready && rows.length === 0) {
     return (
@@ -349,10 +369,12 @@ function Checkout() {
             <fieldset className="space-y-3">
               <legend className="text-2xl text-primary">{tr("Payment", "الدفع")}</legend>
               <div className="rounded-md border border-border bg-card p-4 text-sm">
-                <p className="font-medium">{tr("Bank transfer", "تحويل بنكي")}</p>
-                {bank.instructions && <p className="mt-1 whitespace-pre-line text-foreground/80">{bank.instructions}</p>}
-                <p className="mt-3 font-medium">{tr("Bank account details", "بيانات الحساب البنكي")}</p>
-                <p className="mt-1 whitespace-pre-line" dir="auto">{bank.details}</p>
+                <p className="flex items-center gap-2 font-medium"><CreditCard className="size-4 text-primary" /> {tr("Card payment — Ziina", "الدفع بالبطاقة — Ziina")}</p>
+                {canPay ? (
+                  <p className="mt-1 text-foreground/80">{tr("After you place the order, you pay on Ziina's secure page by card, or with Apple Pay or Google Pay where your device supports it. Your order is confirmed once the payment is received.", "بعد إرسال الطلب تدفعون في صفحة Ziina الآمنة بالبطاقة، أو عبر Apple Pay أو Google Pay إذا كان جهازكم يدعمها. يُؤكَّد طلبكم عند استلام الدفع.")}</p>
+                ) : (
+                  <p className="mt-1 text-destructive" role="alert">{tr("Card payment is not available right now, so orders cannot be placed. Please contact us.", "الدفع بالبطاقة غير متاح حاليًا، لذلك لا يمكن إرسال الطلبات. يرجى التواصل معنا.")}</p>
+                )}
               </div>
             </fieldset>
           </div>
@@ -400,8 +422,8 @@ function Checkout() {
               </div>
               <div className="flex justify-between border-t border-border pt-3 text-lg font-medium text-primary"><dt>{tr("Total", "الإجمالي")}</dt><dd>{money(total, lang)}</dd></div>
             </dl>
-            <Button type="submit" size="lg" className="mt-6 h-12 w-full text-base" disabled={place.isPending || !ready}>
-              {place.isPending && <Loader2 className="animate-spin" />} {tr("Place order", "إرسال الطلب")}
+            <Button type="submit" size="lg" className="mt-6 h-12 w-full text-base" disabled={place.isPending || !ready || !canPay}>
+              {place.isPending && <Loader2 className="animate-spin" />} {tr("Place order and pay", "إرسال الطلب والدفع")}
             </Button>
             <p className="mt-3 text-xs text-muted-foreground"><span aria-hidden="true" className="text-destructive">*</span> {tr("Required field", "حقل مطلوب")}</p>
           </aside>

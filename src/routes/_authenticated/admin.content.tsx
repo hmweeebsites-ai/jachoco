@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchSettings, saveSettings } from "@/lib/admin";
+import { OnlinePaymentPanel } from "@/components/admin/OnlinePayment";
 import { MIN_PASSWORD_LENGTH } from "@/lib/owner";
 import type { SiteSettings } from "@/lib/settings";
 import { useLang } from "@/lib/i18n";
@@ -95,7 +96,9 @@ function Content() {
           <SaveButton />
         </Panel>
 
-        <Panel title={tr("Bank transfer payment", "الدفع بالتحويل البنكي")} hint={tr("Customers pay by bank transfer only. The instructions and your bank details are shown at checkout and on the order confirmation. Until you fill in the bank details, customers see “to be added” in their place. Orders always start as unpaid and you mark them paid yourself.", "يدفع العملاء بالتحويل البنكي فقط. تظهر التعليمات وبيانات حسابكم البنكي عند إتمام الطلب وفي صفحة تأكيد الطلب. إلى أن تُدخلوا بيانات البنك يرى العميل عبارة «يُضاف لاحقًا» مكانها. تبدأ الطلبات دائمًا كغير مدفوعة وتحددونها أنتم كمدفوعة.")}>
+        <OnlinePaymentPanel />
+
+        <Panel title={tr("Bank transfer details", "بيانات التحويل البنكي")} hint={tr("Bank transfer is not offered at checkout right now: customers pay by card. These details are still shown on older orders that were placed with bank transfer.", "التحويل البنكي غير معروض حاليًا عند إتمام الطلب: يدفع العملاء بالبطاقة. تظهر هذه البيانات فقط في الطلبات السابقة التي تمت بالتحويل البنكي.")}>
           <div className="space-y-4">
             <BiField label={tr("Payment instructions", "تعليمات الدفع")} rows={3} en={s.payment.instructions_en} ar={s.payment.instructions_ar} onEn={(v) => set("payment", { instructions_en: v })} onAr={(v) => set("payment", { instructions_ar: v })} />
             <BiField label={tr("Bank details (bank name, account name, IBAN)", "بيانات البنك (اسم البنك، اسم الحساب، الآيبان)")} rows={4} en={s.payment.bank_details_en} ar={s.payment.bank_details_ar} onEn={(v) => set("payment", { bank_details_en: v })} onAr={(v) => set("payment", { bank_details_ar: v })} />

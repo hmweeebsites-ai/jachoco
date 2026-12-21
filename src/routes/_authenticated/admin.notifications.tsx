@@ -32,6 +32,7 @@ export const Route = createFileRoute("/_authenticated/admin/notifications")({
 
 const EVENT_LABEL: Record<AdminEvent, Bi> = {
   new_order: { en: "New order", ar: "طلب جديد" },
+  paid: { en: "Payment received", ar: "استلام دفعة" },
   status_change: { en: "Order status changed", ar: "تغيّرت حالة الطلب" },
   cancelled: { en: "Order cancelled", ar: "إلغاء طلب" },
   low_stock: { en: "Low stock", ar: "مخزون منخفض" },

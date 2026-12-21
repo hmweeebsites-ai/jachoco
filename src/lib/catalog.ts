@@ -21,7 +21,7 @@ export type StoreProduct = {
   custom_price: number | null;
 };
 export type StoreZone = { id: string; name_en: string; name_ar: string; fee: number; free_over: number | null };
-export type StoreData = { settings: SiteSettings; categories: StoreCategory[]; products: StoreProduct[]; zones: StoreZone[] };
+export type StoreData = { settings: SiteSettings; categories: StoreCategory[]; products: StoreProduct[]; zones: StoreZone[]; onlinePayment: boolean };
 
 export function asImages(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.length > 0) : [];

@@ -31,6 +31,7 @@ import { Route as AuthenticatedAdminOrdersIndexRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminOrdersIdRouteImport } from './routes/_authenticated/admin.orders.$id'
 import { Route as ApiPublicMediaSplatRouteImport } from './routes/api/public/media.$'
 import { Route as ApiPublicNotificationsDispatchRouteImport } from './routes/api/public/notifications/dispatch'
+import { Route as ApiPublicZiinaWebhookRouteImport } from './routes/api/public/ziina/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -152,6 +153,11 @@ const ApiPublicNotificationsDispatchRoute =
     path: '/api/public/notifications/dispatch',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicZiinaWebhookRoute = ApiPublicZiinaWebhookRouteImport.update({
+  id: '/api/public/ziina/webhook',
+  path: '/api/public/ziina/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -174,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/notifications/dispatch': typeof ApiPublicNotificationsDispatchRoute
+  '/api/public/ziina/webhook': typeof ApiPublicZiinaWebhookRoute
   '/admin/orders/': typeof AuthenticatedAdminOrdersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -196,6 +203,7 @@ export interface FileRoutesByTo {
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/notifications/dispatch': typeof ApiPublicNotificationsDispatchRoute
+  '/api/public/ziina/webhook': typeof ApiPublicZiinaWebhookRoute
   '/admin/orders': typeof AuthenticatedAdminOrdersIndexRoute
 }
 export interface FileRoutesById {
@@ -221,6 +229,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/notifications/dispatch': typeof ApiPublicNotificationsDispatchRoute
+  '/api/public/ziina/webhook': typeof ApiPublicZiinaWebhookRoute
   '/_authenticated/admin/orders/': typeof AuthenticatedAdminOrdersIndexRoute
 }
 export interface FileRouteTypes {
@@ -246,6 +255,7 @@ export interface FileRouteTypes {
     | '/admin/orders/$id'
     | '/api/public/media/$'
     | '/api/public/notifications/dispatch'
+    | '/api/public/ziina/webhook'
     | '/admin/orders/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/admin/orders/$id'
     | '/api/public/media/$'
     | '/api/public/notifications/dispatch'
+    | '/api/public/ziina/webhook'
     | '/admin/orders'
   id:
     | '__root__'
@@ -292,6 +303,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/orders/$id'
     | '/api/public/media/$'
     | '/api/public/notifications/dispatch'
+    | '/api/public/ziina/webhook'
     | '/_authenticated/admin/orders/'
   fileRoutesById: FileRoutesById
 }
@@ -306,6 +318,7 @@ export interface RootRouteChildren {
   ProductSlugRoute: typeof ProductSlugRoute
   ApiPublicMediaSplatRoute: typeof ApiPublicMediaSplatRoute
   ApiPublicNotificationsDispatchRoute: typeof ApiPublicNotificationsDispatchRoute
+  ApiPublicZiinaWebhookRoute: typeof ApiPublicZiinaWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -464,6 +477,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicNotificationsDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/ziina/webhook': {
+      id: '/api/public/ziina/webhook'
+      path: '/api/public/ziina/webhook'
+      fullPath: '/api/public/ziina/webhook'
+      preLoaderRoute: typeof ApiPublicZiinaWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -520,6 +540,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProductSlugRoute: ProductSlugRoute,
   ApiPublicMediaSplatRoute: ApiPublicMediaSplatRoute,
   ApiPublicNotificationsDispatchRoute: ApiPublicNotificationsDispatchRoute,
+  ApiPublicZiinaWebhookRoute: ApiPublicZiinaWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

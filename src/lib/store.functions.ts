@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { createOwner, loadOrderByToken, loadStoreData, ownerExists, placeOrder, quoteOrder, saveCustomerLogo } from "./store.server";
 import { MIN_PASSWORD_LENGTH } from "./owner";
@@ -12,7 +13,7 @@ export const getQuote = createServerFn({ method: "POST" })
 
 export const submitOrder = createServerFn({ method: "POST" })
   .inputValidator((d) => orderSchema.parse(d))
-  .handler(async ({ data }) => placeOrder(data));
+  .handler(async ({ data }) => placeOrder(data, getRequestHeader("origin") ?? null));
 
 export const getOrder = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ token: z.string().uuid() }).parse(d))

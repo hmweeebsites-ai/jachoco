@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, CreditCard } from "lucide-react";
 import { storeQuery } from "@/lib/store.queries";
 import { getOrder } from "@/lib/store.functions";
 import { useLang } from "@/lib/i18n";
@@ -11,8 +11,10 @@ import { InvoiceActions } from "@/components/InvoiceActions";
 import { BEAR_URL } from "@/components/store/Mascot";
 import { bankTransferText } from "@/lib/settings";
 import { OrderUpdates } from "@/components/store/OrderUpdates";
+import { OrderPayment } from "@/components/store/OrderPayment";
 
 export const Route = createFileRoute("/order/$token")({
+  validateSearch: (search: Record<string, unknown>): { pay?: string } => (typeof search["pay"] === "string" ? { pay: search["pay"].slice(0, 20) } : {}),
   loader: async ({ context, params }) => {
     if (!/^[0-9a-f-]{36}$/i.test(params.token)) throw notFound();
     const [result] = await Promise.all([getOrder({ data: { token: params.token } }), context.queryClient.ensureQueryData(storeQuery)]);
@@ -59,6 +61,10 @@ function OrderError({ reset }: ErrorComponentProps) {
 function OrderPage() {
   const { order, settings, pushOffered } = Route.useLoaderData();
   const { tr, lang, pick } = useLang();
+  const { pay } = Route.useSearch();
+  const online = order.payment_method === "online";
+  const paid = order.payment_status === "paid";
+  const awaitingCard = online && order.payment_status === "unpaid" && order.status !== "cancelled";
   const bank = bankTransferText(settings.payment, lang);
   const t = (map: Parameters<typeof bi>[0], key: string) => { const l = bi(map, key); return tr(l.en, l.ar); };
 
@@ -67,15 +73,21 @@ function OrderPage() {
       <section className="mx-auto max-w-3xl px-4 py-12">
         <div className="text-center">
           <img src={BEAR_URL} alt="" width={446} height={480} className="aj-bear mx-auto mb-4 h-28 w-auto" />
-          <CheckCircle2 className="mx-auto size-12 text-forest" />
-          <h1 className="mt-4 text-4xl text-primary">{tr("Thank you for your order", "شكرًا لطلبكم")}</h1>
+          {awaitingCard ? <CreditCard className="mx-auto size-12 text-primary" /> : <CheckCircle2 className="mx-auto size-12 text-forest" />}
+          <h1 className="mt-4 text-4xl text-primary">{awaitingCard ? tr("Your order is waiting for payment", "طلبكم بانتظار الدفع") : tr("Thank you for your order", "شكرًا لطلبكم")}</h1>
           <Ornament className="mt-4" />
           <p className="mt-4 text-muted-foreground">
-            {order.payment_method === "bank_transfer" && order.payment_status === "unpaid"
+            {awaitingCard
+              ? tr("Your order is saved. It is confirmed once your card payment is received.", "تم حفظ طلبكم. يُؤكَّد عند استلام الدفع بالبطاقة.")
+              : online && paid
+              ? tr("We have received your order and your payment.", "استلمنا طلبكم ودفعتكم.")
+              : order.payment_method === "bank_transfer" && order.payment_status === "unpaid"
               ? tr("We have received your order. Please complete the bank transfer below to confirm it.", "استلمنا طلبكم. يرجى إتمام التحويل البنكي أدناه لتأكيده.")
               : tr("We have received your order.", "استلمنا طلبكم.")}
           </p>
         </div>
+
+        {online && (awaitingCard || paid) && <OrderPayment token={order.public_token} total={order.total} paid={paid} hint={pay} />}
 
         <OrderUpdates token={order.public_token} status={order.status} pushOffered={pushOffered} />
 

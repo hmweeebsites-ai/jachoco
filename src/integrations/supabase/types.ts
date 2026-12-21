@@ -463,6 +463,122 @@ export type Database = {
           },
         ]
       }
+      payment_events: {
+        Row: {
+          event: string
+          event_hash: string
+          id: string
+          intent_id: string | null
+          provider_status: string | null
+          received_at: string
+          result: string
+        }
+        ComputedFields: never
+        Insert: {
+          event?: string
+          event_hash: string
+          id?: string
+          intent_id?: string | null
+          provider_status?: string | null
+          received_at?: string
+          result?: string
+        }
+        Update: {
+          event?: string
+          event_hash?: string
+          id?: string
+          intent_id?: string | null
+          provider_status?: string | null
+          received_at?: string
+          result?: string
+        }
+        Relationships: []
+      }
+      payment_settings: {
+        Row: {
+          data: NonNullable<Json>
+          id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          data?: NonNullable<Json>
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          data?: NonNullable<Json>
+          id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payments: {
+        Row: {
+          amount_minor: number
+          created_at: string
+          currency: string
+          details: NonNullable<Json>
+          error_message: string | null
+          id: string
+          intent_id: string | null
+          operation_id: string | null
+          order_id: string
+          paid_at: string | null
+          provider: string
+          provider_status: string | null
+          redirect_url: string | null
+          status: string
+          updated_at: string
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          created_at?: string
+          currency?: string
+          details?: NonNullable<Json>
+          error_message?: string | null
+          id?: string
+          intent_id?: string | null
+          operation_id?: string | null
+          order_id: string
+          paid_at?: string | null
+          provider?: string
+          provider_status?: string | null
+          redirect_url?: string | null
+          status?: string
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Update: {
+          amount_minor?: number
+          created_at?: string
+          currency?: string
+          details?: NonNullable<Json>
+          error_message?: string | null
+          id?: string
+          intent_id?: string | null
+          operation_id?: string | null
+          order_id?: string
+          paid_at?: string | null
+          provider?: string
+          provider_status?: string | null
+          redirect_url?: string | null
+          status?: string
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           allows_logo: boolean
@@ -657,6 +773,16 @@ export type Database = {
           quantity: number
           revenue: number
         }[]
+      }
+      apply_payment_result: {
+        Args: {
+          _amount: number
+          _currency: string
+          _details: Json
+          _intent_id: string
+          _provider_status: string
+        }
+        Returns: string
       }
       claim_notification_deliveries: {
         Args: { _limit: number }

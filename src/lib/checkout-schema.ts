@@ -28,6 +28,12 @@ export function normalizeUaePhone(input: string): string | null {
   return /^5\d{8}$/.test(d) || /^[234679]\d{7}$/.test(d) ? `+971${d}` : null;
 }
 
+/** Every way of paying the shop understands. */
+export const PAYMENT_METHODS = ["bank_transfer", "online"] as const;
+export type CheckoutPaymentMethod = (typeof PAYMENT_METHODS)[number];
+/** The ones customers can choose at checkout right now: card payment through Ziina only. */
+export const CHECKOUT_PAYMENT_METHODS: readonly CheckoutPaymentMethod[] = ["online"];
+
 export const lineSchema = z.object({
   productId: z.string().uuid(),
   quantity: z.number().int().min(1).max(99),
@@ -58,6 +64,6 @@ export const orderSchema = checkoutSchema.extend({
   locationUrl: z.string().trim().max(500).regex(/^https?:\/\/[^\s<>"']+$/i),
   address: z.string().trim().max(500),
   notes: z.string().trim().max(500),
-  paymentMethod: z.literal("bank_transfer"),
+  paymentMethod: z.enum(PAYMENT_METHODS),
   language: z.enum(["en", "ar"]),
 });

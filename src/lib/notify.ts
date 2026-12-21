@@ -3,7 +3,7 @@ import { STATUS_LABEL, bi } from "./labels";
 import { money } from "./format";
 import { mergeDefaults } from "./settings";
 
-export const ADMIN_EVENTS = ["new_order", "status_change", "cancelled", "low_stock", "out_of_stock"] as const;
+export const ADMIN_EVENTS = ["new_order", "paid", "status_change", "cancelled", "low_stock", "out_of_stock"] as const;
 export type AdminEvent = (typeof ADMIN_EVENTS)[number];
 export const ADMIN_CHANNELS = ["in_app", "push", "email"] as const;
 export type AdminChannel = (typeof ADMIN_CHANNELS)[number];
@@ -19,7 +19,7 @@ export type NotificationSettings = {
   language: string;
 };
 
-const allOn: Record<AdminEvent, boolean> = { new_order: true, status_change: true, cancelled: true, low_stock: true, out_of_stock: true };
+const allOn: Record<AdminEvent, boolean> = { new_order: true, paid: true, status_change: true, cancelled: true, low_stock: true, out_of_stock: true };
 
 /** The same defaults the database starts with. */
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
@@ -74,6 +74,8 @@ export function adminText(kind: string, d: NotificationData, lang: Lang): Notifi
   switch (kind) {
     case "new_order":
       return { title: ar ? `طلب جديد ${no}` : `New order ${no}`, body: who };
+    case "paid":
+      return { title: ar ? `تم استلام الدفع للطلب ${no}` : `Payment received for order ${no}`, body: who };
     case "cancelled":
       return { title: ar ? `تم إلغاء الطلب ${no}` : `Order ${no} cancelled`, body: who };
     case "status_change":

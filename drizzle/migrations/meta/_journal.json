@@ -43,6 +43,13 @@
       "when": 1797881445345,
       "tag": "0005_notification_system",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797885803060,
+      "tag": "0006_ziina_online_payments",
+      "breakpoints": true
     }
   ]
 }

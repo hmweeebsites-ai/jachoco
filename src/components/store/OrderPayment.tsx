@@ -3,7 +3,6 @@ import { useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, CreditCard, Loader2 } from "lucide-react";
-import { toast } from "sonner";
 import { checkOrderPayment, payOrder } from "@/lib/ziina.functions";
 import { useLang } from "@/lib/i18n";
 import { money } from "@/lib/format";
@@ -13,12 +12,15 @@ import { Button } from "@/components/ui/button";
  * The card payment of one order. What it shows always comes from the server, which asks Ziina itself:
  * the "pay" hint in the page address only chooses the wording while nothing is paid.
  */
-export function OrderPayment({ token, total, paid, hint }: { token: string; total: number; paid: boolean; hint: string | undefined }) {
+type Props = { token: string; total: number; paid: boolean; hint: string | undefined; orderNumber: string; whatsapp: string | null };
+
+export function OrderPayment({ token, total, paid, hint, orderNumber, whatsapp }: Props) {
   const { tr, lang } = useLang();
   const router = useRouter();
   const check = useServerFn(checkOrderPayment);
   const pay = useServerFn(payOrder);
   const [leaving, setLeaving] = useState(false);
+  const [problem, setProblem] = useState<{ text: string; help: boolean } | null>(null);
 
   const status = useQuery({
     queryKey: ["order-payment", token],
@@ -40,6 +42,7 @@ export function OrderPayment({ token, total, paid, hint }: { token: string; tota
 
   const start = useMutation({
     mutationFn: () => pay({ data: { token } }),
+    onMutate: () => setProblem(null),
     onSuccess: (result) => {
       if (result.ok) {
         setLeaving(true);
@@ -50,15 +53,33 @@ export function OrderPayment({ token, total, paid, hint }: { token: string; tota
         void status.refetch();
         return;
       }
+      if (result.error === "BUSY") {
+        setProblem({ help: false, text: tr("A payment is already being opened for this order. Please wait a minute, then try again.", "يجري فتح عملية دفع لهذا الطلب. يرجى الانتظار دقيقة ثم المحاولة مرة أخرى.") });
+        return;
+      }
       const text: Record<string, string> = {
-        BUSY: tr("A payment is already being opened for this order. Please wait a minute, then try again.", "يجري فتح عملية دفع لهذا الطلب. يرجى الانتظار دقيقة ثم المحاولة مرة أخرى."),
+        SHOP_ACCOUNT: tr("Card payment is not working on our side right now. Your order is saved and you have not been charged. Please contact us so we can help.", "الدفع بالبطاقة متعطل لدينا حاليًا. طلبكم محفوظ ولم يتم خصم أي مبلغ. يرجى التواصل معنا لمساعدتكم."),
         UNAVAILABLE: tr("Card payment is not available right now. Please contact us.", "الدفع بالبطاقة غير متاح حاليًا. يرجى التواصل معنا."),
         NOT_PAYABLE: tr("This order can no longer be paid online. Please contact us.", "لم يعد بالإمكان دفع هذا الطلب إلكترونيًا. يرجى التواصل معنا."),
       };
-      toast.error(text[result.error] ?? tr("The payment page could not be opened. Please try again.", "تعذر فتح صفحة الدفع. حاولوا مرة أخرى."));
+      setProblem({ help: true, text: text[result.error] ?? tr("The payment page could not be opened. Please try again, or contact us if it keeps happening.", "تعذر فتح صفحة الدفع. حاولوا مرة أخرى، أو تواصلوا معنا إذا تكرر ذلك.") });
     },
-    onError: () => toast.error(tr("The payment page could not be opened. Check your internet connection and try again.", "تعذر فتح صفحة الدفع. تحققوا من اتصال الإنترنت وحاولوا مرة أخرى.")),
+    onError: () => setProblem({ help: false, text: tr("The payment page could not be opened. Check your internet connection and try again.", "تعذر فتح صفحة الدفع. تحققوا من اتصال الإنترنت وحاولوا مرة أخرى.") }),
   });
+
+  // Phones can bring this page back exactly as it was left when the customer presses Back on Ziina's page.
+  const { reset } = start;
+  const { refetch } = status;
+  useEffect(() => {
+    const restore = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setLeaving(false);
+      reset();
+      void refetch();
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, [reset, refetch]);
 
   const box = "mt-8 rounded-md border p-5 text-center sm:p-6";
   if (leaving) {
@@ -130,8 +151,18 @@ export function OrderPayment({ token, total, paid, hint }: { token: string; tota
         <>
           <Button size="lg" className="mt-4 h-12 text-base" disabled={start.isPending || waitingForZiina} onClick={() => start.mutate()}>
             {start.isPending || waitingForZiina ? <Loader2 className="animate-spin" /> : <CreditCard />}
-            {retry ? tr("Try again", "حاول مرة أخرى") : tr("Pay now", "ادفع الآن")} — {money(total, lang)}
+            {retry || problem ? tr("Try again", "حاول مرة أخرى") : tr("Pay now", "ادفع الآن")} — {money(total, lang)}
           </Button>
+          {problem && (
+            <div className="mt-4 text-sm" role="alert">
+              <p className="font-medium text-destructive">{problem.text}</p>
+              {problem.help && whatsapp && (
+                <Button asChild variant="outline" className="mt-3">
+                  <a href={`${whatsapp}?text=${encodeURIComponent(orderNumber)}`} target="_blank" rel="noreferrer">{tr("Message us on WhatsApp", "راسلونا على واتساب")}</a>
+                </Button>
+              )}
+            </div>
+          )}
           <p className="mt-3 text-xs text-muted-foreground">{tr("You pay on Ziina's secure page. Trying again never creates a second order.", "يتم الدفع في صفحة Ziina الآمنة. إعادة المحاولة لا تنشئ طلبًا ثانيًا.")}</p>
         </>
       )}

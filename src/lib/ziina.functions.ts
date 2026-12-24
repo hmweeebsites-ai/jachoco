@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { checkPayment, connectWebhook, paymentSetup, startPayment } from "./ziina.server";
+import { checkPayment, connectWebhook, paymentSetup, shopAccountProblem, startPayment } from "./ziina.server";
 
 const tokenInput = (d: unknown) => z.object({ token: z.string().uuid() }).parse(d);
 
@@ -26,7 +26,7 @@ export const getPaymentSetup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireAdmin(context);
-    return paymentSetup();
+    return { ...(await paymentSetup()), accountProblem: await shopAccountProblem() };
   });
 
 export const connectZiinaWebhook = createServerFn({ method: "POST" })

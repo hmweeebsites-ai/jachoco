@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
-import { PRODUCTION_URL, canContinue, paymentStatusFromZiina, returnBase, returnUrls, toMinorUnits, verifyZiinaSignature } from "@/lib/ziina";
+import { PRODUCTION_URL, canContinue, isShopAccountProblem, paymentStatusFromZiina, ziinaErrorCode, returnBase, returnUrls, toMinorUnits, verifyZiinaSignature } from "@/lib/ziina";
 import { CHECKOUT_PAYMENT_METHODS, orderSchema } from "@/lib/checkout-schema";
 
 describe("Ziina amounts", () => {
@@ -32,6 +32,15 @@ describe("Ziina payment status", () => {
     expect(canContinue("requires_user_action")).toBe(true);
     expect(canContinue("pending")).toBe(false);
     expect(canContinue("completed")).toBe(false);
+  });
+});
+
+describe("Ziina refusals", () => {
+  it("tells apart an inactive shop account, which retrying cannot fix, from a passing failure", () => {
+    const refusal = '{"code":"RECIPIENT_NOT_ACTIVE_WALLET","message":"A user you are attempting to transfer to is inactive."}';
+    expect(isShopAccountProblem(ziinaErrorCode(refusal))).toBe(true);
+    expect(isShopAccountProblem("TIMEOUT")).toBe(false);
+    expect(isShopAccountProblem(ziinaErrorCode("Bad gateway"))).toBe(false);
   });
 });
 

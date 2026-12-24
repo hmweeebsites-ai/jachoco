@@ -9,6 +9,7 @@ import { dateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Panel } from "@/components/admin/ui";
+import { paymentReason } from "@/lib/labels";
 
 /** Shows whether card payment is really working, and connects Ziina's payment confirmations to this website. */
 export function OnlinePaymentPanel() {
@@ -53,9 +54,11 @@ export function OnlinePaymentPanel() {
         <p className="text-sm text-destructive">{tr("The payment setup could not be loaded. Check your internet connection and reload the page.", "تعذر تحميل إعداد الدفع. تحقق من اتصال الإنترنت وأعد تحميل الصفحة.")}</p>
       ) : (
         <>
-          <p className={`rounded-md px-3 py-2 text-sm font-medium ${s.ready ? "bg-forest/15 text-forest" : "bg-destructive/10 text-destructive"}`}>
-            {s.ready
-              ? tr("Card payment is working. Customers can order and pay.", "الدفع بالبطاقة يعمل. يمكن للعملاء الطلب والدفع.")
+          <p className={`rounded-md px-3 py-2 text-sm font-medium ${s.ready && !s.accountProblem ? "bg-forest/15 text-forest" : "bg-destructive/10 text-destructive"}`}>
+            {s.accountProblem
+              ? tr(...paymentReason(s.accountProblem))
+              : s.ready
+              ? tr("Card payment is set up.", "تم إعداد الدفع بالبطاقة.")
               : tr("Card payment is not set up yet, so customers cannot place orders.", "لم يكتمل إعداد الدفع بالبطاقة، لذلك لا يستطيع العملاء إرسال الطلبات.")}
           </p>
           <ul className="mt-4 space-y-2 text-sm">

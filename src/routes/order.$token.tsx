@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { StoreLayout, Ornament } from "@/components/store/StoreLayout";
 import { InvoiceActions } from "@/components/InvoiceActions";
 import { BEAR_URL } from "@/components/store/Mascot";
-import { bankTransferText } from "@/lib/settings";
+import { bankTransferText, whatsappLink } from "@/lib/settings";
 import { OrderUpdates } from "@/components/store/OrderUpdates";
 import { OrderPayment } from "@/components/store/OrderPayment";
 
@@ -87,7 +87,7 @@ function OrderPage() {
           </p>
         </div>
 
-        {online && (awaitingCard || paid) && <OrderPayment token={order.public_token} total={order.total} paid={paid} hint={pay} />}
+        {online && (awaitingCard || paid) && <OrderPayment token={order.public_token} total={order.total} paid={paid} hint={pay} orderNumber={order.order_number} whatsapp={whatsappLink(settings.contact.whatsapp)} />}
 
         <OrderUpdates token={order.public_token} status={order.status} pushOffered={pushOffered} />
 

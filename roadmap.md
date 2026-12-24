@@ -5,6 +5,6 @@
 - [ ] Waiting on owner: turn on push alerts on each device in Dashboard → Notifications → Settings (on the published site, not inside the preview)
 - [ ] Waiting on owner: set up an email domain; then route all business alerts to ja.chocolicious@icloud.com and send customer order emails to each customer's own address
 - [ ] Waiting on owner: connect an official WhatsApp Business account and get message templates approved; then build WhatsApp order updates
-- [ ] Waiting on owner: Ziina access key (ZIINA_API_KEY), then publish and press "Connect Ziina to this website" in Website & settings; checkout cannot take orders until then
+- [ ] Waiting on owner: activate or verify the Ziina account; Ziina refuses every payment with RECIPIENT_NOT_ACTIVE_WALLET (see DEVELOPMENT_LOG.md), then publish
 - [ ] Waiting on owner: one real card payment on the live site to confirm the Ziina flow end to end
 - [ ] Future update (only when the owner asks): dashboard switch to enable or disable payment methods such as bank transfer

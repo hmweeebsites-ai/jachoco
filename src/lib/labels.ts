@@ -39,3 +39,15 @@ export const PAYMENT_ATTEMPT_LABEL: Record<string, Bi> = {
 export function bi(map: Record<string, Bi>, key: string): Bi {
   return map[key] ?? { en: key, ar: key };
 }
+
+/** Why a card payment could not be started, in words the shop owner can act on: [English, Arabic]. */
+export function paymentReason(code: string): [string, string] {
+  if (code === "RECIPIENT_NOT_ACTIVE_WALLET")
+    return [
+      "Ziina is refusing payments because your Ziina account is not active to receive money. Open the Ziina app and finish verification, or contact Ziina support.",
+      "ترفض Ziina عمليات الدفع لأن حسابك لديها غير مفعّل لاستلام الأموال. افتح تطبيق Ziina وأكمل التحقق، أو تواصل مع دعم Ziina.",
+    ];
+  if (code === "AUTH") return ["Ziina did not accept your access key.", "لم تقبل Ziina مفتاح الوصول الخاص بك."];
+  if (code === "TIMEOUT") return ["Ziina did not answer in time.", "لم تستجب Ziina في الوقت المناسب."];
+  return ["Ziina could not open the payment page.", "تعذر على Ziina فتح صفحة الدفع."];
+}

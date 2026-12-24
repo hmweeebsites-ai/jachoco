@@ -11,7 +11,25 @@ export type ZiinaStatus = (typeof ZIINA_STATUSES)[number];
 export type PayState = "none" | "awaiting" | "processing" | "paid" | "failed" | "cancelled" | "review";
 export type PaymentView = { state: PayState; available: boolean };
 
-export type StartPaymentResult = { ok: true; url: string } | { ok: false; error: "NOT_PAYABLE" | "UNAVAILABLE" | "PROCESSING" | "PAID" | "BUSY" | "FAILED" };
+export type StartPaymentResult = { ok: true; url: string } | { ok: false; error: "NOT_PAYABLE" | "UNAVAILABLE" | "PROCESSING" | "PAID" | "BUSY" | "FAILED" | "SHOP_ACCOUNT" };
+
+/**
+ * Ziina refused because of the shop's own account (its wallet cannot receive money, or the access key is not accepted).
+ * Pressing "Try again" cannot fix these: the shop owner has to.
+ */
+export function isShopAccountProblem(reason: string | null | undefined): boolean {
+  return reason === "RECIPIENT_NOT_ACTIVE_WALLET" || reason === "AUTH";
+}
+
+/** Ziina's own error code from a refused request, or null when the answer carries none. */
+export function ziinaErrorCode(body: string): string | null {
+  try {
+    const code = (JSON.parse(body) as { code?: unknown } | null)?.code;
+    return typeof code === "string" && /^[A-Z0-9_]{1,60}$/.test(code) ? code : null;
+  } catch {
+    return null;
+  }
+}
 
 /** AED to fils, the unit Ziina charges in: 118 AED is 11800. Refuses anything that is not a whole number of fils. */
 export function toMinorUnits(aed: number): number {

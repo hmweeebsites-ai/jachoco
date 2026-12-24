@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
-  PRODUCTION_URL, ZIINA_MIN_MINOR, ZIINA_STATUSES, canContinue, returnBase, returnUrls, sha256Hex, toMinorUnits, verifyZiinaSignature,
+  PRODUCTION_URL, ZIINA_MIN_MINOR, ZIINA_STATUSES, canContinue, isShopAccountProblem, returnBase, returnUrls, sha256Hex, toMinorUnits, verifyZiinaSignature, ziinaErrorCode,
   type PayState, type PaymentView, type StartPaymentResult,
 } from "./ziina";
 
@@ -25,7 +25,7 @@ const intentSchema = z.object({
 type Intent = z.infer<typeof intentSchema>;
 
 class ZiinaError extends Error {
-  constructor(readonly code: "NOT_CONFIGURED" | "AUTH" | "TIMEOUT" | "API" | "RESPONSE") {
+  constructor(readonly code: "NOT_CONFIGURED" | "AUTH" | "TIMEOUT" | "API" | "RESPONSE", readonly providerCode: string | null = null) {
     super(code);
   }
 }
@@ -49,7 +49,7 @@ async function ziina(method: "GET" | "POST", path: string, body?: unknown): Prom
   const text = await response.text();
   if (!response.ok) {
     console.error(`Ziina ${method} ${path} failed [${response.status}]: ${text.slice(0, 500)}`);
-    throw new ZiinaError(response.status === 401 || response.status === 403 ? "AUTH" : "API");
+    throw new ZiinaError(response.status === 401 || response.status === 403 ? "AUTH" : "API", ziinaErrorCode(text));
   }
   try {
     return JSON.parse(text) as unknown;
@@ -219,11 +219,19 @@ export async function startPayment(token: string, origin: string | null): Promis
     if (saved.error) throw saved.error;
     return { ok: true, url };
   } catch (e) {
-    const code = e instanceof ZiinaError ? e.code : "SAVE";
+    // Ziina's own reason is kept with the attempt, so the dashboard can say what has to be fixed.
+    const code = e instanceof ZiinaError ? (e.code === "AUTH" ? "AUTH" : e.providerCode ?? e.code) : "SAVE";
     if (!(e instanceof ZiinaError)) console.error("startPayment failed", e);
     await supabaseAdmin.from("payments").update({ status: "failed", error_message: code }).eq("id", created.data.id);
-    return { ok: false, error: "FAILED" };
+    return { ok: false, error: isShopAccountProblem(code) ? "SHOP_ACCOUNT" : "FAILED" };
   }
+}
+
+/** The reason Ziina refused the newest payment, when it is one only the shop owner can fix. */
+export async function shopAccountProblem(): Promise<string | null> {
+  const { data, error } = await supabaseAdmin.from("payments").select("status, error_message").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  return data?.status === "failed" && isShopAccountProblem(data.error_message) ? data.error_message : null;
 }
 
 /** Asks Ziina directly about the order's latest payment and reports what the customer should see. */

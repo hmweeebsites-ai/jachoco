@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { checkOrderPayment } from "@/lib/ziina.functions";
 import { useLang } from "@/lib/i18n";
 import { dateTime, money } from "@/lib/format";
-import { PAYMENT_ATTEMPT_LABEL, bi } from "@/lib/labels";
+import { PAYMENT_ATTEMPT_LABEL, bi, paymentReason } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 
 const TONE: Record<string, string> = {
@@ -70,7 +70,7 @@ export function PaymentRecords({ orderId, token, online }: { orderId: string; to
                 {typeof fee === "number" && fee > 0 && <div><dt className="inline">{tr("Ziina fee:", "رسوم Ziina:")} </dt><dd className="inline">{money(fee / 100, lang)}</dd></div>}
                 {p.intent_id && <div><dt className="inline">{tr("Ziina payment ID:", "رقم العملية لدى Ziina:")} </dt><dd className="inline break-all" dir="ltr">{p.intent_id}</dd></div>}
                 {p.status === "review" && <div className="text-destructive">{tr("Ziina took a payment that does not match this order's total. Check it in your Ziina account before preparing the order.", "استلمت Ziina دفعة لا تطابق إجمالي هذا الطلب. تحقق منها في حساب Ziina قبل تحضير الطلب.")}</div>}
-                {p.status === "failed" && p.error_message && <div dir="auto">{tr("Reason:", "السبب:")} {p.error_message}</div>}
+                {p.status === "failed" && p.error_message && <div dir="auto">{tr("Reason:", "السبب:")} {tr(...paymentReason(p.error_message))}</div>}
               </dl>
             </li>
           );

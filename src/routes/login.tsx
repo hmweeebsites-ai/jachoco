@@ -6,6 +6,9 @@ import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getOwnerExists, setupOwner } from "@/lib/store.functions";
 import { MIN_PASSWORD_LENGTH, OWNER_EMAIL } from "@/lib/owner";
+import { ADMIN_APP_HEAD } from "@/lib/admin-app";
+import { orderIdFromPath } from "@/lib/notify";
+import { AFTER_LOGIN_KEY } from "@/lib/after-login";
 import { useLang } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +18,9 @@ import { LangSwitch } from "@/components/store/StoreLayout";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
+    links: ADMIN_APP_HEAD.links,
     meta: [
+      ...ADMIN_APP_HEAD.meta,
       { title: "Admin sign in — JA Chocolicious" },
       { name: "description", content: "Sign in to the JA Chocolicious dashboard." },
       { property: "og:title", content: "Admin sign in — JA Chocolicious" },
@@ -63,7 +68,11 @@ function Login() {
         setError(tr("Wrong password. Please try again.", "كلمة المرور غير صحيحة. حاول مرة أخرى."));
         return;
       }
-      await navigate({ to: "/admin" });
+      // Signing in after tapping an alert goes on to that order.
+      const orderId = orderIdFromPath(sessionStorage.getItem(AFTER_LOGIN_KEY));
+      sessionStorage.removeItem(AFTER_LOGIN_KEY);
+      if (orderId) await navigate({ to: "/admin/orders/$id", params: { id: orderId } });
+      else await navigate({ to: "/admin" });
     } finally {
       setBusy(false);
     }

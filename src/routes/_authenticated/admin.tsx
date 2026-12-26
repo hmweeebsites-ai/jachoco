@@ -1,9 +1,13 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { BarChart3, Bell, Boxes, ExternalLink, LayoutDashboard, LogOut, Menu, Paintbrush, Percent, ShoppingBag, Tags, Truck, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchOverview } from "@/lib/admin";
+import { ADMIN_APP_HEAD } from "@/lib/admin-app";
+import { forgetAdminDevice, useAdminPush } from "@/lib/admin-push";
+import { unregisterDevice } from "@/lib/notify.functions";
 import { useLang } from "@/lib/i18n";
 import { Logo } from "@/components/store/Logo";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -18,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
       throw redirect({ to: "/login" });
     }
   },
-  head: () => ({ meta: [{ title: "Dashboard — JA Chocolicious" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ links: ADMIN_APP_HEAD.links, meta: [{ title: "Dashboard — JA Chocolicious" }, { name: "robots", content: "noindex" }, ...ADMIN_APP_HEAD.meta] }),
   component: AdminLayout,
 });
 
@@ -30,11 +34,16 @@ function AdminLayout() {
   // New orders, status changes and stock alerts arrive live while the dashboard is open.
   useLiveNotifications();
   const unread = useUnreadCount();
+  const unregister = useServerFn(unregisterDevice);
+  // Keeps this device's registration current, whichever dashboard page is opened first.
+  useAdminPush();
   const [menuOpen, setMenuOpen] = useState(false);
 
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
+    // A signed-out device must not keep receiving order alerts.
+    await forgetAdminDevice((endpoint) => unregister({ data: { endpoint } }));
     await supabase.auth.signOut();
     await navigate({ to: "/login", replace: true });
   }

@@ -89,6 +89,32 @@ export function adminText(kind: string, d: NotificationData, lang: Lang): Notifi
   }
 }
 
+/** The phone alert. It can show on a locked screen, so it names the order and total but never the customer. */
+export function adminPushText(kind: string, d: NotificationData, lang: Lang): NotificationText {
+  const ar = lang === "ar";
+  const title = "JA Chocolicious";
+  const text = adminText(kind, d, lang);
+  if (kind === "low_stock" || kind === "out_of_stock" || kind === "test") return { title, body: `${text.title}\n${text.body}` };
+  const headline = kind === "new_order" ? (ar ? "طلب جديد!" : "New Order!") : text.title;
+  const detail = [d.order_number, typeof d.total === "number" ? money(d.total, lang) : ""].filter(Boolean).join(" · ");
+  return { title, body: [headline, detail, ar ? "اضغط لعرض الطلب." : "Tap to view the order."].filter(Boolean).join("\n") };
+}
+
+/** The dashboard page a tapped alert opens. */
+export function adminAlertPath(orderId: string | null): string {
+  return orderId ? `/admin/orders/${orderId}` : "/admin/products";
+}
+
+/** Alerts about the shop go only to a device registered by someone who is still an admin. */
+export function isOwnerDevice(device: { audience: string; user_id: string | null }, adminIds: ReadonlySet<string>): boolean {
+  return device.audience === "admin" && device.user_id !== null && adminIds.has(device.user_id);
+}
+
+/** Where to go after signing in: the order whose alert was tapped, otherwise the dashboard home. */
+export function orderIdFromPath(path: string | null): string | null {
+  return /^\/admin\/orders\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(path ?? "")?.[1] ?? null;
+}
+
 /** What a customer reads about their own order. */
 export function customerText(kind: string, d: NotificationData, lang: Lang): NotificationText {
   const ar = lang === "ar";

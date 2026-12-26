@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.notification_keys IS 'DEPRECATED: push signing keys now come from the VAPID_SEED backend secret';

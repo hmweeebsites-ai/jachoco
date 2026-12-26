@@ -2,18 +2,17 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing, CheckCheck, ChevronDown, Loader2, Play, RefreshCw, Trash2, X } from "lucide-react";
+import { CheckCheck, ChevronDown, Loader2, Play, RefreshCw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   clearNotifications, deleteNotification, fetchDeliveries, fetchNotificationSettings, fetchNotifications, markAllRead, markRead, saveNotificationSettings,
   type AdminNotification,
 } from "@/lib/admin-notifications";
-import { flushNotifications, getPushKey, registerAdminDevice, testNotification, unregisterDevice } from "@/lib/notify.functions";
+import { flushNotifications, testNotification } from "@/lib/notify.functions";
 import {
   ADMIN_CHANNELS, ADMIN_EVENTS, CUSTOMER_EMAIL_READY, CUSTOMER_EVENTS, WHATSAPP_READY, adminText, customerText,
   type AdminChannel, type AdminEvent, type CustomerEvent, type NotificationSettings,
 } from "@/lib/notify";
-import { disablePush, enablePush, pushState, type PushState } from "@/lib/push";
 import { playChime } from "@/lib/sound";
 import { useLang } from "@/lib/i18n";
 import { dateTime } from "@/lib/format";
@@ -24,6 +23,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Confirm, Loading, LoadError, PageHeader, Panel } from "@/components/admin/ui";
 import { NotificationRow } from "@/components/admin/Notifications";
+import { PhoneAlerts } from "@/components/admin/PhoneAlerts";
 
 export const Route = createFileRoute("/_authenticated/admin/notifications")({
   validateSearch: (search): { tab?: "settings" } => (search["tab"] === "settings" ? { tab: "settings" } : {}),
@@ -40,7 +40,7 @@ const EVENT_LABEL: Record<AdminEvent, Bi> = {
 };
 const CHANNEL_LABEL: Record<AdminChannel, Bi> = {
   in_app: { en: "Dashboard", ar: "لوحة التحكم" },
-  push: { en: "Browser push", ar: "إشعارات المتصفح" },
+  push: { en: "Phone", ar: "الهاتف" },
   email: { en: "Email", ar: "البريد الإلكتروني" },
 };
 const DELIVERY_STATUS: Record<string, Bi> = {
@@ -51,7 +51,7 @@ const DELIVERY_STATUS: Record<string, Bi> = {
   skipped: { en: "Not sent", ar: "لم يُرسل" },
 };
 const DELIVERY_CHANNEL: Record<string, Bi> = {
-  push: { en: "Browser push", ar: "إشعار المتصفح" },
+  push: { en: "Phone alert", ar: "إشعار الهاتف" },
   email_admin: { en: "Email to you", ar: "بريد إليك" },
   email_customer: { en: "Email to customer", ar: "بريد إلى العميل" },
   whatsapp: { en: "WhatsApp", ar: "واتساب" },
@@ -154,7 +154,7 @@ function Settings() {
 
   return (
     <div className="space-y-6">
-      <DevicePanel />
+      <PhoneAlerts />
 
       <Panel title={tr("Sound", "الصوت")} hint={tr("A short chime plays when an alert arrives while the dashboard is open.", "تُسمع نغمة قصيرة عند وصول تنبيه ولوحة التحكم مفتوحة.")}>
         <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
@@ -201,7 +201,7 @@ function Settings() {
           </table>
         </div>
         <ul className="mt-4 space-y-1 text-xs text-muted-foreground">
-          <li>{tr("Browser push reaches only the devices where you pressed “Turn on push alerts”.", "إشعارات المتصفح تصل فقط إلى الأجهزة التي ضغطت فيها «تفعيل إشعارات المتصفح».")}</li>
+          <li>{tr("Phone alerts reach only the devices where you pressed “Enable Phone Notifications”.", "إشعارات الهاتف تصل فقط إلى الأجهزة التي ضغطت فيها «تفعيل إشعارات الهاتف».")}</li>
           <li>{tr("Emails go to the project owner, at the address the owner signs in to Lovable with. A different address needs your own email domain.", "تُرسل الرسائل إلى مالك المشروع على العنوان الذي يسجّل به الدخول إلى Lovable. استخدام عنوان آخر يتطلب نطاق بريد خاصًا بك.")}</li>
         </ul>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
@@ -260,54 +260,6 @@ function ChannelLine({ on, onChange, label, note }: { on: boolean; onChange?: (v
   );
 }
 
-function DevicePanel() {
-  const { tr, lang } = useLang();
-  const [state, setState] = useState<PushState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const key = useServerFn(getPushKey);
-  const register = useServerFn(registerAdminDevice);
-  const unregister = useServerFn(unregisterDevice);
-  useEffect(() => { void pushState().then(setState); }, []);
-
-  async function turnOn() {
-    setBusy(true);
-    const result = await enablePush(async () => (await key()).key, async (r) => (await register({ data: { ...r, lang } })).ok);
-    setBusy(false);
-    if (result === "registered") toast.success(tr("Push alerts are on for this device.", "تم تفعيل إشعارات المتصفح على هذا الجهاز."));
-    else if (result === "failed") toast.error(tr("Push alerts could not be turned on. Please try again.", "تعذر تفعيل الإشعارات. حاول مرة أخرى."));
-    setState(await pushState());
-  }
-  async function turnOff() {
-    setBusy(true);
-    const endpoint = await disablePush();
-    if (endpoint) await unregister({ data: { endpoint } }).catch(() => undefined);
-    setBusy(false);
-    setState(await pushState());
-  }
-
-  const note: Record<PushState, string> = {
-    on: tr("On. This device gets an alert for new orders even when the dashboard is closed.", "مفعّلة. يصل هذا الجهاز تنبيه بالطلبات الجديدة حتى ولوحة التحكم مغلقة."),
-    off: tr("Off on this device. Press the button, then choose “Allow” when your browser asks.", "غير مفعّلة على هذا الجهاز. اضغط الزر ثم اختر «السماح» عندما يسألك المتصفح."),
-    denied: tr("Blocked in this browser. Open the site settings (the icon next to the address bar), set Notifications to “Allow”, then reload this page.", "محظورة في هذا المتصفح. افتح إعدادات الموقع (الأيقونة بجانب شريط العنوان) واجعل الإشعارات «مسموحة»، ثم أعد تحميل الصفحة."),
-    "in-frame": tr("Browsers do not ask for permission inside this preview. Open the dashboard in its own tab, or use the published site, and turn it on there.", "المتصفحات لا تطلب الإذن داخل هذه المعاينة. افتح لوحة التحكم في تبويب مستقل أو استخدم الموقع المنشور وفعّلها هناك."),
-    unsupported: tr("This browser does not support push alerts. On an iPhone or iPad, first add the site to the Home Screen and open it from there.", "هذا المتصفح لا يدعم الإشعارات. على iPhone أو iPad أضف الموقع إلى الشاشة الرئيسية أولًا وافتحه من هناك."),
-  };
-
-  return (
-    <Panel title={tr("Push alerts on this device", "إشعارات المتصفح على هذا الجهاز")} hint={tr("Get an alert on this phone or computer even when the dashboard is closed. Each device is turned on separately, and your browser will ask for permission.", "استلم تنبيهًا على هذا الهاتف أو الحاسوب حتى ولوحة التحكم مغلقة. يُفعَّل كل جهاز على حدة، وسيطلب المتصفح إذنك.")}>
-      {state === null ? (
-        <p className="text-sm text-muted-foreground">{tr("Checking this browser…", "جارٍ فحص المتصفح…")}</p>
-      ) : (
-        <div className="flex flex-wrap items-center gap-4">
-          <p className="min-w-0 flex-1 basis-64 text-sm" role="status">{note[state]}</p>
-          {state === "off" && <Button disabled={busy} onClick={() => void turnOn()}>{busy ? <Loader2 className="animate-spin" /> : <BellRing />} {tr("Turn on push alerts", "تفعيل إشعارات المتصفح")}</Button>}
-          {state === "on" && <Button variant="outline" disabled={busy} onClick={() => void turnOff()}>{busy && <Loader2 className="animate-spin" />} {tr("Turn off on this device", "إيقافها على هذا الجهاز")}</Button>}
-        </div>
-      )}
-    </Panel>
-  );
-}
-
 function TestPanel() {
   const { tr, lang } = useLang();
   const send = useServerFn(testNotification);
@@ -319,7 +271,7 @@ function TestPanel() {
         ? channel === "in_app" ? tr("Sent. It appears in the bell and the history within a moment.", "تم الإرسال. يظهر في الجرس والسجل خلال لحظات.")
           : channel === "push" ? tr("Sent to your device. If nothing appears, check that your computer or phone allows notifications from the browser.", "أُرسل إلى جهازك. إن لم يظهر شيء فتأكد أن جهازك يسمح بإشعارات المتصفح.")
           : tr("Sent to the project owner's email.", "أُرسل إلى بريد مالك المشروع.")
-        : result.detail === "NO_DEVICE" ? tr("No device is turned on for your account. Turn on push alerts on this device first.", "لا يوجد جهاز مفعّل لحسابك. فعّل إشعارات المتصفح على هذا الجهاز أولًا.")
+        : result.detail === "NO_DEVICE" ? tr("No device is turned on for your account. Press “Enable Phone Notifications” first.", "لا يوجد جهاز مفعّل لحسابك. اضغط «تفعيل إشعارات الهاتف» أولًا.")
         : `${tr("Not sent:", "لم يُرسل:")} ${result.detail}`;
       setResults((r) => ({ ...r, [channel]: { ok: result.ok, text } }));
     },

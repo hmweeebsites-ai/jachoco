@@ -38,6 +38,15 @@ export async function pushState(): Promise<PushState> {
   return (await currentSubscription()) ? "on" : "off";
 }
 
+/**
+ * Gets the worker ready before the button is pressed: an iPhone only accepts a registration made right after the
+ * tap, so nothing slow should be left to do then.
+ */
+export async function preparePush(): Promise<void> {
+  if (!supported() || inFrame()) return;
+  await navigator.serviceWorker.register(WORKER);
+}
+
 /** Must be called from a click: browsers ignore a permission request that the user did not start. */
 export async function enablePush(getKey: () => Promise<string>, save: (r: PushRegistration) => Promise<boolean>): Promise<EnableResult> {
   if (!supported()) return "unsupported";

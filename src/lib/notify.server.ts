@@ -1,14 +1,16 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
 import { notifyOwner } from "@lovable.dev/email-js";
+import { p256 } from "@noble/curves/nist.js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Tables } from "@/integrations/supabase/types";
-import { adminText, customerText, isPushEndpoint, retryDelayMinutes, type NotificationData } from "./notify";
+import { adminAlertPath, adminPushText, adminText, customerText, isOwnerDevice, isPushEndpoint, retryDelayMinutes, type NotificationData } from "./notify";
 
 const SITE_URL = "https://jachoco.lovable.app";
 type Delivery = Tables<"notification_deliveries">;
-type Sub = Pick<Tables<"push_subscriptions">, "id" | "endpoint" | "p256dh" | "auth">;
+type Sub = Pick<Tables<"push_subscriptions">, "id" | "endpoint" | "p256dh" | "auth" | "audience" | "user_id">;
+const SUB_COLUMNS = "id, endpoint, p256dh, auth, audience, user_id";
 type Vapid = { subject: string; publicKey: string; privateKey: string };
-type Outcome = { status: "sent" } | { status: "skipped" | "failed" | "retry"; error: string } | { status: "gone" };
+type Outcome = { status: "sent" } | { status: "skipped" | "failed" | "retry"; error: string; quick?: true } | { status: "gone" };
 
 function base64Url(bytes: Uint8Array): string {
   let s = "";
@@ -16,20 +18,15 @@ function base64Url(bytes: Uint8Array): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** The push signing keys. They are made once, on first use, and kept where only the server can read them. */
+/**
+ * The push signing keys, worked out from the VAPID_SEED backend secret: the private key is never stored in the
+ * database and never leaves the server. Changing the secret means every device has to be enabled again.
+ */
 async function vapidKeys(): Promise<Vapid> {
-  const read = () => supabaseAdmin.from("notification_keys").select("public_key, private_key").eq("id", 1).maybeSingle();
-  let { data: row } = await read();
-  if (!row) {
-    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-    const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
-    const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
-    // Two first requests at once: only one pair is kept, and both read that one back.
-    await supabaseAdmin.from("notification_keys").upsert({ id: 1, public_key: base64Url(raw), private_key: jwk.d ?? "" }, { onConflict: "id", ignoreDuplicates: true });
-    row = (await read()).data;
-  }
-  if (!row?.private_key) throw new Error("Push keys are not available");
-  return { subject: SITE_URL, publicKey: row.public_key, privateKey: row.private_key };
+  const seed = process.env["VAPID_SEED"];
+  if (!seed) throw new Error("VAPID_SEED is not set");
+  const privateKey = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`ja-vapid-v1:${seed}`)));
+  return { subject: SITE_URL, publicKey: base64Url(p256.getPublicKey(privateKey, false)), privateKey: base64Url(privateKey) };
 }
 
 export async function pushPublicKey(): Promise<string> {
@@ -38,7 +35,15 @@ export async function pushPublicKey(): Promise<string> {
 
 type PushMessage = { title: string; body: string; url: string; tag: string; lang: string };
 
+/** A busy or failing push service is asked once more straight away; anything still failing is retried later. */
 async function sendPush(sub: Sub, message: PushMessage, vapid: Vapid): Promise<Outcome> {
+  const first = await pushOnce(sub, message, vapid);
+  if (first.status !== "retry" || !first.quick) return first;
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  return pushOnce(sub, message, vapid);
+}
+
+async function pushOnce(sub: Sub, message: PushMessage, vapid: Vapid): Promise<Outcome> {
   try {
     const request = await buildPushPayload(
       { data: message, options: { ttl: 86_400, urgency: "high" } },
@@ -49,7 +54,7 @@ async function sendPush(sub: Sub, message: PushMessage, vapid: Vapid): Promise<O
     if (res.ok) return { status: "sent" };
     if (res.status === 404 || res.status === 410) return { status: "gone" };
     const error = `Push service answered ${res.status}: ${(await res.text()).slice(0, 200)}`;
-    return { status: res.status === 429 || res.status >= 500 ? "retry" : "failed", error };
+    return res.status === 429 || res.status >= 500 ? { status: "retry", error, quick: true } : { status: "failed", error };
   } catch (e) {
     return { status: "retry", error: e instanceof Error ? e.message : "Push request failed" };
   }
@@ -67,15 +72,23 @@ function lang(value: string): "en" | "ar" {
   return value === "ar" ? "ar" : "en";
 }
 
-async function deliver(row: Delivery, subs: Map<string, Sub>, vapid: Vapid | null): Promise<Outcome> {
+/** adminIds is null when the list of admins could not be read: admin alerts then wait rather than go unchecked. */
+async function deliver(row: Delivery, subs: Map<string, Sub>, vapid: Vapid | null, adminIds: Set<string> | null): Promise<Outcome> {
   const data = row.payload as NotificationData;
   const forAdmin = row.audience === "admin";
   const text = forAdmin ? adminText(row.kind, data, lang(row.lang)) : customerText(row.kind, data, lang(row.lang));
   if (row.channel === "push") {
     const sub = row.subscription_id ? subs.get(row.subscription_id) : undefined;
-    if (!sub || !vapid) return { status: "skipped", error: "This device is no longer registered" };
-    const url = forAdmin ? (row.order_id ? `/admin/orders/${row.order_id}` : "/admin/products") : `/order/${data.token ?? ""}`;
-    return sendPush(sub, { ...text, url, tag: row.dedupe_key, lang: row.lang }, vapid);
+    if (!sub) return { status: "skipped", error: "This device is no longer registered" };
+    if (!vapid) return { status: "retry", error: "Push keys are not available" };
+    if (forAdmin) {
+      if (!adminIds) return { status: "retry", error: "The admin list could not be checked" };
+      // A device whose owner is no longer an admin is forgotten and receives nothing.
+      if (!isOwnerDevice(sub, adminIds)) return { status: "gone" };
+      const message = adminPushText(row.kind, data, lang(row.lang));
+      return sendPush(sub, { ...message, url: adminAlertPath(row.order_id), tag: row.dedupe_key, lang: row.lang }, vapid);
+    }
+    return sendPush(sub, { ...text, url: `/order/${data.token ?? ""}`, tag: row.dedupe_key, lang: row.lang }, vapid);
   }
   if (row.channel === "email_admin") {
     const link = row.order_id ? `${SITE_URL}/admin/orders/${row.order_id}` : `${SITE_URL}/admin/products`;
@@ -119,9 +132,12 @@ export async function dispatchNotifications(limit = 30): Promise<DispatchResult>
   const subIds = [...new Set(rows.map((r) => r.subscription_id).filter((id): id is string => !!id))];
   const subs = new Map<string, Sub>();
   let vapid: Vapid | null = null;
+  let adminIds: Set<string> | null = null;
   if (subIds.length > 0) {
-    const found = await supabaseAdmin.from("push_subscriptions").select("id, endpoint, p256dh, auth").in("id", subIds);
+    const found = await supabaseAdmin.from("push_subscriptions").select(SUB_COLUMNS).in("id", subIds);
     for (const s of found.data ?? []) subs.set(s.id, s);
+    const admins = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
+    if (admins.data) adminIds = new Set(admins.data.map((r) => r.user_id));
     vapid = await vapidKeys().catch((e: unknown) => {
       console.error("push keys failed", e);
       return null;
@@ -130,7 +146,7 @@ export async function dispatchNotifications(limit = 30): Promise<DispatchResult>
   // At most five requests at a time: the server allows six in flight per call.
   for (let i = 0; i < rows.length; i += 5) {
     const chunk = rows.slice(i, i + 5);
-    const outcomes = await Promise.all(chunk.map((row) => deliver(row, subs, vapid).catch((e: unknown): Outcome => ({ status: "retry", error: e instanceof Error ? e.message : "Send failed" }))));
+    const outcomes = await Promise.all(chunk.map((row) => deliver(row, subs, vapid, adminIds).catch((e: unknown): Outcome => ({ status: "retry", error: e instanceof Error ? e.message : "Send failed" }))));
     await Promise.all(chunk.map((row, n) => record(row, outcomes[n] ?? { status: "retry", error: "No result" })));
     for (const o of outcomes) {
       if (o.status === "sent") result.sent += 1;
@@ -194,10 +210,13 @@ export async function sendTest(channel: "in_app" | "push" | "email", userId: str
     const out = await sendOwnerEmail(text.title, text.body, `notification-test-${id}`);
     return { ok: out.status === "sent", detail: "error" in out ? out.error : "" };
   }
-  const { data: subs } = await supabaseAdmin.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("audience", "admin").eq("user_id", userId).limit(5);
+  const { data: subs } = await supabaseAdmin.from("push_subscriptions").select(SUB_COLUMNS).eq("audience", "admin").eq("user_id", userId).limit(10);
   if (!subs || subs.length === 0) return { ok: false, detail: "NO_DEVICE" };
   const vapid = await vapidKeys();
-  const outcomes = await Promise.all(subs.map((s) => sendPush(s, { ...text, url: "/admin/notifications", tag: `test:${id}`, lang: language }, vapid)));
+  const message = adminPushText("test", {}, language);
+  const outcomes: Outcome[] = [];
+  // One at a time keeps within the server's limit of requests in flight.
+  for (const s of subs) outcomes.push(await sendPush(s, { ...message, url: "/admin/notifications", tag: `test:${id}`, lang: language }, vapid));
   const gone = subs.filter((_, n) => outcomes[n]?.status === "gone").map((s) => s.id);
   if (gone.length > 0) await supabaseAdmin.from("push_subscriptions").delete().in("id", gone);
   const sent = outcomes.filter((o) => o.status === "sent").length;

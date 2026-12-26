@@ -50,6 +50,13 @@
       "when": 1797885803060,
       "tag": "0006_ziina_online_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798282768572,
+      "tag": "0007_retire_stored_push_keys",
+      "breakpoints": true
     }
   ]
 }

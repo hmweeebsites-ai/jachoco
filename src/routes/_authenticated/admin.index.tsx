@@ -7,6 +7,7 @@ import { useLang } from "@/lib/i18n";
 import { dateTime, dubaiDay, money } from "@/lib/format";
 import { Loading, LoadError, PageHeader, Panel, StatusBadge } from "@/components/admin/ui";
 import { BarChart } from "@/components/admin/BarChart";
+import { PhoneAlerts } from "@/components/admin/PhoneAlerts";
 
 export const Route = createFileRoute("/_authenticated/admin/")({ component: Overview });
 
@@ -59,6 +60,7 @@ function Overview() {
   return (
     <>
       <PageHeader title={tr("Home", "الرئيسية")} hint={tr("What needs you now, and how the shop is doing today.", "ما يحتاج إليك الآن، وأداء المتجر اليوم.")} />
+      <PhoneAlerts className="mb-6" />
       <h2 className="mb-2 text-sm font-medium text-muted-foreground">{tr("Needs your attention", "يحتاج إلى انتباهك")}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
         {todo.map((c) => (

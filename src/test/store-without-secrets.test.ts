@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createOwner, loadStoreData, ownerExists, placeOrder, type PlaceOrderInput } from "@/lib/store.server";
+import { WEBHOOK_URL } from "@/lib/ziina.server";
 
 const ADDRESS = "https://shop.example.supabase.co";
 const PUBLIC_KEY = "sb_publishable_test";
@@ -9,46 +10,75 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function hostWithoutServerVariables() {
+type Call = { url: string; key: string | null; body: Record<string, unknown> };
+
+/** A host like the Cloudflare copy: no master key. Answers stand in for the database and Ziina. */
+function host(ziinaKey: string, answers: Record<string, unknown> = {}) {
   vi.stubEnv("SUPABASE_URL", "");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "");
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+  vi.stubEnv("ZIINA_API_KEY", ziinaKey);
+  vi.stubEnv("ZIINA_WEBHOOK_SECRET", "");
   vi.stubEnv("VITE_SUPABASE_URL", ADDRESS);
   vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", PUBLIC_KEY);
-  const calls: { url: string; key: string | null }[] = [];
+  const calls: Call[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-    calls.push({ url: String(input), key: new Headers(init?.headers).get("apikey") });
-    return new Response("[]", { headers: { "content-type": "application/json" } });
+    const url = String(input);
+    const body = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+    calls.push({ url, key: new Headers(init?.headers).get("apikey"), body });
+    const path = new URL(url).pathname.replace(/^.*\//, "");
+    const action = (body["p"] as { action?: string } | undefined)?.action;
+    const answer = answers[action ?? path] ?? (path === "shop_config" ? { settings: {}, payment: {}, customerAlerts: null, serverKnown: false } : []);
+    return new Response(JSON.stringify(answer), { headers: { "content-type": "application/json" } });
   });
   return calls;
 }
 
-describe("a host with no server variables", () => {
-  it("still loads the shop, using only the public key", async () => {
-    const calls = hostWithoutServerVariables();
+const ORDER: PlaceOrderInput = {
+  lines: [{ productId: "00000000-0000-4000-8000-000000000001", quantity: 1, choices: [] }], zoneId: null, code: null,
+  name: "Test Customer", phone: "+971500000000", email: null, area: "Al Barsha", villa: "1",
+  locationUrl: "https://maps.example/x", address: "", notes: "", paymentMethod: "online", language: "en",
+};
+
+describe("a host with no master key", () => {
+  it("loads the shop using only the public key", async () => {
+    const calls = host("");
 
     const store = await loadStoreData();
 
     expect(store.onlinePayment).toBe(false);
-    expect(calls.map((c) => new URL(c.url).pathname).sort()).toEqual([
-      "/rest/v1/categories",
-      "/rest/v1/delivery_zones",
-      "/rest/v1/products",
-    ]);
     expect(calls.every((c) => c.url.startsWith(ADDRESS) && c.key === PUBLIC_KEY)).toBe(true);
   });
 
-  it("takes no order and writes nothing", async () => {
-    const calls = hostWithoutServerVariables();
+  it("takes no order and writes nothing without the Ziina key, since card is the only way to pay", async () => {
+    const calls = host("");
 
-    const result = await placeOrder({} as PlaceOrderInput);
-
-    expect(result).toEqual({ ok: false, error: "ONLINE_UNAVAILABLE" });
+    expect(await placeOrder(ORDER)).toEqual({ ok: false, error: "ONLINE_UNAVAILABLE" });
     expect(calls).toEqual([]);
   });
 
+  it("places an order and opens the payment page with the Ziina key and the public key alone", async () => {
+    const calls = host("ziina-test-key", {
+      shop_config: { settings: {}, payment: { webhook_url: WEBHOOK_URL, webhook_registered_at: "2026-12-21T00:00:00Z", online_enabled: true }, customerAlerts: null, serverKnown: true },
+      place_order: { ok: true, public_token: "11111111-1111-4111-8111-111111111111", order_number: "JA-1" },
+      payment_state: { order: { order_number: "JA-1", total: 118, status: "new", payment_method: "online", payment_status: "unpaid" }, payments: [] },
+      begin: { id: "22222222-2222-4222-8222-222222222222", amount: 11800 },
+      attach: { ok: true },
+      payment_intent: { id: "pi_1", amount: 11800, currency_code: "AED", status: "requires_payment_instrument", redirect_url: "https://pay.ziina.com/x" },
+    });
+
+    const result = await placeOrder(ORDER);
+
+    expect(result).toEqual({ ok: true, token: "11111111-1111-4111-8111-111111111111", orderNumber: "JA-1", payUrl: "https://pay.ziina.com/x" });
+    const toDatabase = calls.filter((c) => c.url.startsWith(ADDRESS));
+    expect(toDatabase.every((c) => c.key === PUBLIC_KEY)).toBe(true);
+    // No price is sent with the order.
+    const sent = toDatabase.find((c) => c.url.endsWith("/rpc/place_order"))!.body["p"] as Record<string, unknown>;
+    expect(Object.keys(sent).filter((k) => /total|price|fee|amount/i.test(k))).toEqual([]);
+  });
+
   it("never offers to create the owner account", async () => {
-    const calls = hostWithoutServerVariables();
+    const calls = host("");
 
     expect(await ownerExists()).toBe(true);
     expect(await createOwner("a-long-password")).toEqual({ ok: false, error: "EXISTS" });

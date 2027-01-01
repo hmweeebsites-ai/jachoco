@@ -14,6 +14,22 @@ export type Database = {
   }
   public: {
     Tables: {
+      alert_pings: {
+        Row: {
+          created_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
       categories: {
         Row: {
           created_at: string
@@ -705,6 +721,22 @@ export type Database = {
           },
         ]
       }
+      server_keys: {
+        Row: {
+          id: number
+          key_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          key_hash: string
+        }
+        Update: {
+          id?: number
+          key_hash?: string
+        }
+        Relationships: []
+      }
       site_settings: {
         Row: {
           data: NonNullable<Json>
@@ -721,6 +753,22 @@ export type Database = {
           data?: NonNullable<Json>
           id?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      upload_tickets: {
+        Row: {
+          expires_at: string
+          path: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string
+          path: string
+        }
+        Update: {
+          expires_at?: string
+          path?: string
         }
         Relationships: []
       }
@@ -787,6 +835,7 @@ export type Database = {
         }
         Returns: string
       }
+      checkout_state: { Args: { _key: string }; Returns: Json }
       claim_notification_deliveries: {
         Args: { _limit: number }
         Returns: {
@@ -825,6 +874,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      get_order: { Args: { _token: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -832,7 +882,26 @@ export type Database = {
         }
         Returns: boolean
       }
+      held_by_order: { Args: { _order_id: string }; Returns: Json }
       notif_on: { Args: { path: string[]; s: Json }; Returns: boolean }
+      payment_state: { Args: { _token: string }; Returns: Json }
+      place_order: { Args: { p: Json }; Returns: Json }
+      price_order: {
+        Args: {
+          _code: string
+          _held?: Json
+          _lines: Json
+          _now?: string
+          _zone_id: string
+        }
+        Returns: Json
+      }
+      quote_order: { Args: { p: Json }; Returns: Json }
+      server_action: { Args: { _key: string; p: Json }; Returns: Json }
+      server_key_ok: { Args: { _key: string }; Returns: boolean }
+      set_server_key: { Args: { _hash: string }; Returns: undefined }
+      shop_config: { Args: { _key?: string }; Returns: Json }
+      upload_allowed: { Args: { _name: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin"

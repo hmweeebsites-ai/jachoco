@@ -65,6 +65,8 @@ describe("Ziina return addresses", () => {
   it("returns to our own sites and to the live site for anything else", () => {
     expect(returnBase("https://jachocolicious.com")).toBe("https://jachocolicious.com");
     expect(returnBase("https://jachoco.lovable.app")).toBe("https://jachoco.lovable.app");
+    expect(returnBase("https://jachoco.hm-weeebsites.workers.dev")).toBe("https://jachoco.hm-weeebsites.workers.dev");
+    expect(returnBase("https://someone-else.workers.dev")).toBe(PRODUCTION_URL);
     expect(returnBase("https://evil.example")).toBe(PRODUCTION_URL);
     expect(returnBase("http://localhost:8080")).toBe(PRODUCTION_URL);
     expect(returnBase(null)).toBe(PRODUCTION_URL);

@@ -32,6 +32,15 @@ async function vapidKeys(): Promise<Vapid> {
   return { subject: SITE_URL, publicKey: base64Url(p256.getPublicKey(privateKey, false)), privateKey: base64Url(privateKey) };
 }
 
+/** True once for each number the database wrote when it queued an alert; the number is removed as it is checked. */
+export async function isDatabasePing(id: string): Promise<boolean> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return false;
+  const since = new Date(Date.now() - 5 * 60_000).toISOString();
+  const { data, error } = await supabaseAdmin.from("alert_pings").delete().eq("id", id).gt("created_at", since).select("id");
+  if (error) console.error("isDatabasePing failed", error);
+  return (data?.length ?? 0) === 1;
+}
+
 export async function pushPublicKey(): Promise<string> {
   return (await vapidKeys()).publicKey;
 }

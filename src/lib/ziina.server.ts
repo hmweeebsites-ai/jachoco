@@ -1,11 +1,12 @@
 import { z } from "zod";
-import type { Json } from "@/integrations/supabase/types";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import {
   PRODUCTION_URL, ZIINA_MIN_MINOR, ZIINA_STATUSES, canContinue, isShopAccountProblem, returnBase, returnUrls, sha256Hex, toMinorUnits, verifyZiinaSignature, ziinaErrorCode,
   type PayState, type PaymentView, type StartPaymentResult,
 } from "./ziina";
 import type { PaymentNow } from "./checkout-retry";
+import { hasServiceKey, publicClient, serverAction, serverKey, serverKeyHash, shopConfig, type ShopConfig } from "./server-db.server";
 
 // Ziina's official API: https://docs.ziina.com/api-reference
 const API = "https://api-v2.ziina.com/api";
@@ -68,15 +69,18 @@ async function fetchIntent(id: string): Promise<Intent> {
 export type PaymentSetup = { hasKey: boolean; hasSecret: boolean; webhookAt: string | null; webhookUrl: string; enabled: boolean; ready: boolean };
 
 /** Card payment is offered only when everything a real payment needs is in place. */
-export async function paymentSetup(): Promise<PaymentSetup> {
-  const { data, error } = await supabaseAdmin.from("payment_settings").select("data").eq("id", 1).maybeSingle();
-  if (error) throw error;
-  const s = (typeof data?.data === "object" && data.data !== null && !Array.isArray(data.data) ? data.data : {}) as Record<string, unknown>;
+export function setupFrom(config: ShopConfig): PaymentSetup {
+  const s = config.payment;
   const hasKey = Boolean(process.env["ZIINA_API_KEY"]);
   const hasSecret = Boolean(process.env["ZIINA_WEBHOOK_SECRET"]);
-  const webhookAt = typeof s["webhook_registered_at"] === "string" && s["webhook_url"] === WEBHOOK_URL ? s["webhook_registered_at"] : null;
-  const enabled = s["online_enabled"] !== false;
-  return { hasKey, hasSecret, webhookAt, webhookUrl: WEBHOOK_URL, enabled, ready: hasKey && hasSecret && webhookAt !== null && enabled };
+  const webhookAt = s.webhook_url === WEBHOOK_URL ? (s.webhook_registered_at ?? null) : null;
+  const enabled = s.online_enabled !== false;
+  // Only the host that receives Ziina's confirmations needs the webhook secret; every host needs a recognised server key.
+  return { hasKey, hasSecret, webhookAt, webhookUrl: WEBHOOK_URL, enabled, ready: hasKey && config.serverKnown && webhookAt !== null && enabled };
+}
+
+export async function paymentSetup(): Promise<PaymentSetup> {
+  return setupFrom(await shopConfig());
 }
 
 export async function onlinePaymentReady(): Promise<boolean> {
@@ -88,10 +92,14 @@ export async function onlinePaymentReady(): Promise<boolean> {
   }
 }
 
-async function saveSetting(patch: Record<string, Json>) {
-  const { data } = await supabaseAdmin.from("payment_settings").select("data").eq("id", 1).maybeSingle();
-  const current = typeof data?.data === "object" && data.data !== null && !Array.isArray(data.data) ? data.data : {};
-  const { error } = await supabaseAdmin.from("payment_settings").update({ data: { ...current, ...patch } }).eq("id", 1);
+/**
+ * Tells the database which server key to trust, as the signed-in owner. Needed once, and again after the Ziina key
+ * is replaced.
+ */
+export async function trustThisServer(asOwner: SupabaseClient<Database>): Promise<void> {
+  const key = await serverKey();
+  if (!key || (await shopConfig()).serverKnown) return;
+  const { error } = await asOwner.rpc("set_server_key", { _hash: await serverKeyHash(key) });
   if (error) throw error;
 }
 
@@ -114,7 +122,7 @@ export async function connectWebhook(): Promise<ConnectResult> {
   } catch (e) {
     return { ok: false, error: e instanceof ZiinaError && e.code === "AUTH" ? "AUTH" : "FAILED" };
   }
-  await saveSetting({ webhook_url: WEBHOOK_URL, webhook_registered_at: new Date().toISOString() });
+  await serverAction("webhook_registered", { url: WEBHOOK_URL });
   return { ok: true, setup: await paymentSetup() };
 }
 
@@ -128,12 +136,11 @@ async function applyIntent(intent: Intent): Promise<string> {
     error: intent.latest_error?.message ?? null,
     error_code: intent.latest_error?.code ?? null,
   };
-  const { data, error } = await supabaseAdmin.rpc("apply_payment_result", {
-    _intent_id: intent.id, _provider_status: intent.status, _amount: Math.round(intent.amount), _currency: intent.currency_code, _details: details,
+  const { result: data } = await serverAction<{ result: string }>("result", {
+    intent_id: intent.id, status: intent.status, amount: Math.round(intent.amount), currency: intent.currency_code, details,
   });
-  if (error) throw error;
   if (data === "review") console.error(`Ziina payment ${intent.id} is completed but does not match its order; it needs checking`);
-  if (data === "paid") {
+  if (data === "paid" && hasServiceKey()) {
     try {
       const { dispatchNotifications } = await import("./notify.server");
       await dispatchNotifications(10);
@@ -144,45 +151,52 @@ async function applyIntent(intent: Intent): Promise<string> {
   return data;
 }
 
-const PAYMENT_COLUMNS = "id, intent_id, status, provider_status, redirect_url, created_at";
+type PaymentRow = { id: string; intent_id: string | null; status: string; provider_status: string | null; redirect_url: string | null; created_at: string };
+type PaymentState = {
+  order: { order_number: string; total: number; status: string; payment_method: string; payment_status: string };
+  /** Newest first. */
+  payments: PaymentRow[];
+};
 
-async function payableOrder(token: string) {
-  const { data, error } = await supabaseAdmin.from("orders").select("id, order_number, total, status, payment_method, payment_status").eq("public_token", token).maybeSingle();
+/** The order and its payments, for whoever holds the order's token. */
+async function paymentState(token: string): Promise<PaymentState | null> {
+  const { data, error } = await publicClient().rpc("payment_state", { _token: token });
   if (error) throw error;
-  return data;
+  return data as unknown as PaymentState | null;
 }
+
+const isOpen = (p: PaymentRow) => p.status === "creating" || p.status === "pending";
 
 /**
  * Starts (or continues) the card payment for an order. An order has one open payment at a time: while Ziina can still
  * take that payment the same payment page is reused, so retrying never creates a second charge or a second order.
  */
 export async function startPayment(token: string, origin: string | null): Promise<StartPaymentResult> {
-  const order = await payableOrder(token);
-  if (!order) return { ok: false, error: "NOT_PAYABLE" };
+  const state = await paymentState(token);
+  if (!state) return { ok: false, error: "NOT_PAYABLE" };
+  const order = state.order;
   if (order.payment_status === "paid") return { ok: false, error: "PAID" };
   if (order.payment_method !== "online" || order.payment_status !== "unpaid" || order.status === "cancelled") return { ok: false, error: "NOT_PAYABLE" };
   if (!(await onlinePaymentReady())) return { ok: false, error: "UNAVAILABLE" };
 
-  const open = await supabaseAdmin.from("payments").select(PAYMENT_COLUMNS).eq("order_id", order.id).in("status", ["creating", "pending"]).maybeSingle();
-  if (open.error) throw open.error;
-  if (open.data?.intent_id) {
+  const open = state.payments.find(isOpen);
+  if (open?.intent_id) {
     let intent: Intent;
     try {
-      intent = await fetchIntent(open.data.intent_id);
+      intent = await fetchIntent(open.intent_id);
     } catch {
       return { ok: false, error: "FAILED" };
     }
     const result = await applyIntent(intent);
     if (result === "paid") return { ok: false, error: "PAID" };
     if (result === "pending") {
-      const url = intent.redirect_url ?? open.data.redirect_url;
+      const url = intent.redirect_url ?? open.redirect_url;
       return canContinue(intent.status) && url && url.startsWith("https://") ? { ok: true, url } : { ok: false, error: "PROCESSING" };
     }
     if (result !== "failed" && result !== "cancelled") return { ok: false, error: "FAILED" };
-  } else if (open.data) {
+  } else if (open) {
     // A payment that never reached Ziina is closed after a minute so the customer can start again.
-    if (Date.now() - new Date(open.data.created_at).getTime() < 60_000) return { ok: false, error: "BUSY" };
-    await supabaseAdmin.from("payments").update({ status: "failed", error_message: "NOT_CREATED" }).eq("id", open.data.id).eq("status", "creating");
+    if (Date.now() - new Date(open.created_at).getTime() < 60_000) return { ok: false, error: "BUSY" };
   }
 
   let amount: number;
@@ -193,12 +207,9 @@ export async function startPayment(token: string, origin: string | null): Promis
   }
   if (amount < ZIINA_MIN_MINOR) return { ok: false, error: "UNAVAILABLE" };
 
-  const created = await supabaseAdmin.from("payments").insert({ order_id: order.id, amount_minor: amount, currency: "AED", status: "creating" }).select("id").single();
-  if (created.error) {
-    // The database allows one open payment per order: another request got there first.
-    if (created.error.code === "23505") return { ok: false, error: "BUSY" };
-    throw created.error;
-  }
+  const begun = await serverAction<{ id?: string; amount?: number; error?: "BUSY" | "NOT_PAYABLE" | "UNAVAILABLE" }>("begin", { token });
+  if (begun.error || !begun.id || begun.amount === undefined) return { ok: false, error: begun.error ?? "FAILED" };
+  amount = begun.amount;
   try {
     const parsed = intentSchema.safeParse(
       await ziina("POST", "/payment_intent", {
@@ -213,25 +224,21 @@ export async function startPayment(token: string, origin: string | null): Promis
     const intent = parsed.success ? parsed.data : null;
     const url = intent?.redirect_url ?? "";
     if (!intent || Math.round(intent.amount) !== amount || intent.currency_code.toUpperCase() !== "AED" || !url.startsWith("https://")) throw new ZiinaError("RESPONSE");
-    const saved = await supabaseAdmin
-      .from("payments")
-      .update({ intent_id: intent.id, operation_id: intent.operation_id ?? null, redirect_url: url, status: "pending", provider_status: intent.status })
-      .eq("id", created.data.id);
-    if (saved.error) throw saved.error;
+    const saved = await serverAction<{ ok: boolean }>("attach", { id: begun.id, intent_id: intent.id, operation_id: intent.operation_id ?? null, url, status: intent.status });
+    if (!saved.ok) throw new Error("The payment was replaced while it was being opened");
     return { ok: true, url };
   } catch (e) {
     // Ziina's own reason is kept with the attempt, so the dashboard can say what has to be fixed.
     const code = e instanceof ZiinaError ? (e.code === "AUTH" ? "AUTH" : e.providerCode ?? e.code) : "SAVE";
     if (!(e instanceof ZiinaError)) console.error("startPayment failed", e);
-    await supabaseAdmin.from("payments").update({ status: "failed", error_message: code }).eq("id", created.data.id);
+    await serverAction("fail", { id: begun.id, code });
     return { ok: false, error: isShopAccountProblem(code) ? "SHOP_ACCOUNT" : "FAILED" };
   }
 }
 
 /** What is happening with an order's card payment right now, asking Ziina itself. */
-export async function settleOpenPayment(orderId: string): Promise<PaymentNow> {
-  const { data, error } = await supabaseAdmin.from("payments").select(PAYMENT_COLUMNS).eq("order_id", orderId).in("status", ["creating", "pending", "review"]).order("created_at", { ascending: false });
-  if (error) throw error;
+export async function settleOpenPayment(token: string): Promise<PaymentNow> {
+  const data = ((await paymentState(token))?.payments ?? []).filter((p) => isOpen(p) || p.status === "review");
   // Money that needs checking must not have its order changed underneath it.
   if (data.some((p) => p.status === "review")) return "processing";
   const open = data[0];
@@ -251,22 +258,20 @@ export async function settleOpenPayment(orderId: string): Promise<PaymentNow> {
 }
 
 /** The reason Ziina refused the newest payment, when it is one only the shop owner can fix. */
-export async function shopAccountProblem(): Promise<string | null> {
-  const { data, error } = await supabaseAdmin.from("payments").select("status, error_message").order("created_at", { ascending: false }).limit(1).maybeSingle();
+export async function shopAccountProblem(asOwner: SupabaseClient<Database>): Promise<string | null> {
+  const { data, error } = await asOwner.from("payments").select("status, error_message").order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
   return data?.status === "failed" && isShopAccountProblem(data.error_message) ? data.error_message : null;
 }
 
 /** Asks Ziina directly about the order's latest payment and reports what the customer should see. */
 export async function checkPayment(token: string): Promise<PaymentView> {
-  const order = await payableOrder(token);
-  if (!order || order.payment_method !== "online") return { state: "none", available: false };
+  const found = await paymentState(token);
+  if (!found || found.order.payment_method !== "online") return { state: "none", available: false };
   const available = await onlinePaymentReady();
-  if (order.payment_status === "paid") return { state: "paid", available };
+  if (found.order.payment_status === "paid") return { state: "paid", available };
 
-  const latest = await supabaseAdmin.from("payments").select(PAYMENT_COLUMNS).eq("order_id", order.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (latest.error) throw latest.error;
-  const row = latest.data;
+  const row = found.payments[0];
   if (!row) return { state: "awaiting", available };
 
   let status: string = row.status;
@@ -311,16 +316,18 @@ export async function handleWebhook(rawBody: string, signature: string | null): 
   if (!parsed.success || parsed.data.event !== "payment_intent.status.updated") return Response.json({ received: true, ignored: true });
 
   const hash = await sha256Hex(rawBody);
-  const seen = await supabaseAdmin.from("payment_events").select("id").eq("event_hash", hash).maybeSingle();
-  if (seen.error) return new Response("Try again", { status: 500 });
-  if (seen.data) return Response.json({ received: true, duplicate: true });
-
   const intentId = parsed.data.data.id;
-  const known = await supabaseAdmin.from("payments").select("id").eq("intent_id", intentId).maybeSingle();
-  if (known.error) return new Response("Try again", { status: 500 });
+  let found: { seen: boolean; known: boolean };
+  try {
+    found = await serverAction<{ seen: boolean; known: boolean }>("event_lookup", { hash, intent_id: intentId });
+  } catch (e) {
+    console.error("Ziina webhook lookup failed", e);
+    return new Response("Try again", { status: 500 });
+  }
+  if (found.seen) return Response.json({ received: true, duplicate: true });
   let result = "unknown";
   let providerStatus: string | null = null;
-  if (known.data) {
+  if (found.known) {
     try {
       const intent = await fetchIntent(intentId);
       providerStatus = intent.status;
@@ -331,7 +338,10 @@ export async function handleWebhook(rawBody: string, signature: string | null): 
       return new Response("Try again", { status: 500 });
     }
   }
-  const saved = await supabaseAdmin.from("payment_events").insert({ event_hash: hash, event: parsed.data.event, intent_id: intentId, provider_status: providerStatus, result });
-  if (saved.error && saved.error.code !== "23505") console.error("payment event not recorded", saved.error);
+  try {
+    await serverAction("event", { hash, event: parsed.data.event, intent_id: intentId, provider_status: providerStatus, result });
+  } catch (e) {
+    console.error("payment event not recorded", e);
+  }
   return Response.json({ received: true });
 }

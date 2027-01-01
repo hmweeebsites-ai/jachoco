@@ -1,6 +1,8 @@
 /** Ziina card payments: the parts that are safe to share between the shop pages and the server. */
 
 export const PRODUCTION_URL = "https://jachocolicious.com";
+/** The owner's copy hosted on Cloudflare. */
+const CLOUDFLARE_HOST = "jachoco.hm-weeebsites.workers.dev";
 /** Ziina's smallest payment is 2 AED. */
 export const ZIINA_MIN_MINOR = 200;
 
@@ -56,7 +58,7 @@ export function returnBase(origin: string | null | undefined): string {
   if (!origin) return PRODUCTION_URL;
   try {
     const url = new URL(origin);
-    const ours = url.hostname === "jachocolicious.com" || url.hostname === "www.jachocolicious.com" || url.hostname.endsWith(".lovable.app");
+    const ours = url.hostname === CLOUDFLARE_HOST || url.hostname === "jachocolicious.com" || url.hostname === "www.jachocolicious.com" || url.hostname.endsWith(".lovable.app");
     return url.protocol === "https:" && !url.port && !url.username && ours ? url.origin : PRODUCTION_URL;
   } catch {
     return PRODUCTION_URL;

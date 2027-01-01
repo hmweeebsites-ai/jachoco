@@ -64,6 +64,20 @@
       "when": 1798807557906,
       "tag": "0008_reuse_pending_order_on_retry",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798819415955,
+      "tag": "0009_price_order_in_database",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798819462040,
+      "tag": "0010_orders_with_public_key",
+      "breakpoints": true
     }
   ]
 }

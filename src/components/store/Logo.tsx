@@ -1,7 +1,7 @@
-import logo from "@/assets/logo.png.asset.json";
+import logo from "@/assets/logo.png";
 import { cn } from "@/lib/utils";
 
-export const DEFAULT_LOGO_URL = logo.url;
+export const DEFAULT_LOGO_URL = logo;
 
 /**
  * The JA Chocolicious logo. The built-in artwork takes the surrounding text colour
@@ -16,7 +16,7 @@ export function Logo({ customUrl, className }: { customUrl?: string | null; clas
       role="img"
       aria-label="JA Chocolicious"
       className={cn("block aspect-[798/930] h-16 bg-current", className)}
-      style={{ maskImage: `url(${logo.url})`, maskSize: "contain", maskRepeat: "no-repeat", maskPosition: "center" }}
+      style={{ maskImage: `url(${logo})`, maskSize: "contain", maskRepeat: "no-repeat", maskPosition: "center" }}
     />
   );
 }

@@ -78,6 +78,13 @@
       "when": 1798819462040,
       "tag": "0010_orders_with_public_key",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798820093071,
+      "tag": "0011_visitors_read_shop_pictures",
+      "breakpoints": true
     }
   ]
 }

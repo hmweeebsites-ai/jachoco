@@ -201,9 +201,9 @@ export async function createOwner(password: string): Promise<{ ok: true } | { ok
   return { ok: true };
 }
 
+/** Shop pictures are read with the publishable key: the database lets it read those folders and no others. */
 export async function downloadMedia(path: string) {
-  if (!hasServiceKey()) return { data: null, error: new Error("Pictures need the secret key") };
-  return supabaseAdmin.storage.from("media").download(path);
+  return publicClient().storage.from("media").download(path);
 }
 
 const LOGO_KINDS: { ext: string; type: string; test: (b: Uint8Array) => boolean }[] = [

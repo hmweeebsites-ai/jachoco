@@ -1,5 +1,5 @@
-import wafer from "@/assets/wafer.jpg.asset.json";
-import crunchy from "@/assets/crunchy.jpg.asset.json";
+import wafer from "@/assets/wafer.jpg";
+import crunchy from "@/assets/crunchy.jpg";
 
 export type SiteSettings = {
   logo_url: string | null;
@@ -31,7 +31,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     title_ar: "من دار إماراتية إلى العالم",
     text_en: "Every piece is made with care to bring you a sweet moment and a taste worth remembering.",
     text_ar: "من حبنا للشوكليت صنعنا لكم كل قطعة بعناية، نتمنى أن تحمل لكم لحظة حلوة ومذاقًا يستحق أن يُذكر.",
-    image_url: wafer.url,
+    image_url: wafer,
   },
   story: {
     active: true,
@@ -41,7 +41,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
       "Our story began in an Emirati home inspired by our love for chocolate. Every piece is made with care to bring you a sweet moment and a taste worth remembering. Thank you for choosing JA Chocolicious.",
     text_ar:
       "من دار إماراتية بدأت حكايتنا، ومن حبنا للشوكليت صنعنا لكم كل قطعة بعناية، نتمنى أن تحمل لكم هذه القطعة لحظة حلوة، ومذاقًا يستحق أن يُذكر. شكرًا لاختياركم JA Chocolicious.",
-    image_url: crunchy.url,
+    image_url: crunchy,
   },
   promo: { active: false, title_en: "", title_ar: "", text_en: "", text_ar: "", image_url: null },
   contact: {
@@ -77,6 +77,19 @@ function merge<T>(base: T, over: unknown): T {
     else if (typeof o === typeof b) out[key] = o;
   }
   return out as T;
+}
+
+/**
+ * What is saved for the built-in pictures is "none chosen": their address changes when the site is rebuilt,
+ * so a stored copy of it would stop working.
+ */
+export function withoutBuiltInPictures(settings: SiteSettings) {
+  const chosen = (url: string | null, builtIn: string | null) => (url === builtIn ? null : url);
+  return {
+    ...settings,
+    hero: { ...settings.hero, image_url: chosen(settings.hero.image_url, DEFAULT_SETTINGS.hero.image_url) },
+    story: { ...settings.story, image_url: chosen(settings.story.image_url, DEFAULT_SETTINGS.story.image_url) },
+  };
 }
 
 /** Fills anything the admin has not set yet with the built-in brand defaults. */

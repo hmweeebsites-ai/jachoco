@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import bear from "@/assets/aj-bear.webp.asset.json";
+import bear from "@/assets/aj-bear.webp";
 import { useLang } from "@/lib/i18n";
 import { useCart } from "@/lib/cart";
 
-export const BEAR_URL = bear.url;
+export const BEAR_URL = bear;
 
 type Message = { id: string; en: string; ar: string };
 const MESSAGES = {

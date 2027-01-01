@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { OrderView } from "./catalog";
-import { resolveSettings, type SiteSettings } from "./settings";
+import { resolveSettings, withoutBuiltInPictures, type SiteSettings } from "./settings";
 import type { Json } from "@/integrations/supabase/types";
 
 const IMAGE_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif" };
@@ -30,7 +30,7 @@ export async function fetchSettings(): Promise<SiteSettings> {
 }
 
 export async function saveSettings(settings: SiteSettings) {
-  const { error } = await supabase.from("site_settings").update({ data: settings as unknown as NonNullable<Json> }).eq("id", 1);
+  const { error } = await supabase.from("site_settings").update({ data: withoutBuiltInPictures(settings) as unknown as NonNullable<Json> }).eq("id", 1);
   if (error) throw error;
 }
 

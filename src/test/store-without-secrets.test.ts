@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createOwner, loadStoreData, ownerExists, placeOrder, type PlaceOrderInput } from "@/lib/store.server";
+import { createOwner, downloadMedia, loadStoreData, ownerExists, placeOrder, type PlaceOrderInput } from "@/lib/store.server";
 import { WEBHOOK_URL } from "@/lib/ziina.server";
 
 const ADDRESS = "https://shop.example.supabase.co";
@@ -83,5 +83,16 @@ describe("a host with no master key", () => {
     expect(await ownerExists()).toBe(true);
     expect(await createOwner("a-long-password")).toEqual({ ok: false, error: "EXISTS" });
     expect(calls).toEqual([]);
+  });
+});
+
+describe("pictures on a host with no master key", () => {
+  it("are read with the public key", async () => {
+    const calls = host("");
+
+    const { error } = await downloadMedia("products/a.jpg");
+
+    expect(error).toBeNull();
+    expect(calls.map((c) => [c.url, c.key])).toEqual([[`${ADDRESS}/storage/v1/object/media/products/a.jpg`, PUBLIC_KEY]]);
   });
 });

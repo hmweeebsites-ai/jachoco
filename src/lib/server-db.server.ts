@@ -3,7 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 
-/** The master key is only needed for the owner's account, pictures and sending alerts. A host may not have it. */
+/** The master key is only needed for the owner's account and sending alerts. A host may not have it. */
 export const hasServiceKey = () => Boolean(process.env["SUPABASE_URL"] && process.env["SUPABASE_SERVICE_ROLE_KEY"]);
 
 /** The address and publishable key are public, so the copies built into the app stand in when a host sets no variables. */

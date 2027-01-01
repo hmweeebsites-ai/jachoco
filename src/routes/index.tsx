@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import corner from "@/assets/cacao-corner.webp.asset.json";
-import pattern from "@/assets/cacao-leaves-pattern.webp.asset.json";
+import corner from "@/assets/cacao-corner.webp";
+import pattern from "@/assets/cacao-leaves-pattern.webp";
 import { storeQuery } from "@/lib/store.queries";
 import { useLang } from "@/lib/i18n";
 import { ESTABLISHED_YEAR } from "@/lib/settings";
@@ -36,9 +36,9 @@ function Home() {
     <StoreLayout>
       {/* Hero */}
       <section className="relative overflow-hidden">
-        <img src={corner.url} alt="" aria-hidden className="pointer-events-none absolute -start-6 -top-6 w-40 sm:w-56 lg:w-72 rtl:-scale-x-100" />
+        <img src={corner} alt="" aria-hidden className="pointer-events-none absolute -start-6 -top-6 w-40 sm:w-56 lg:w-72 rtl:-scale-x-100" />
         <img
-          src={corner.url}
+          src={corner}
           alt=""
           aria-hidden
           className="pointer-events-none absolute -bottom-8 -end-6 hidden w-56 rotate-180 md:block lg:w-64 rtl:-scale-x-100"
@@ -86,7 +86,7 @@ function Home() {
                 ) : (
                   <div
                     className="absolute inset-0 opacity-25 transition-opacity group-hover:opacity-40"
-                    style={{ backgroundImage: `url(${pattern.url})`, backgroundSize: "520px auto" }}
+                    style={{ backgroundImage: `url(${pattern})`, backgroundSize: "520px auto" }}
                     aria-hidden
                   />
                 )}

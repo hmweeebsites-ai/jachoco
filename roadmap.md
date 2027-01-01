@@ -6,3 +6,5 @@
 - [ ] Waiting on owner: connect an official WhatsApp Business account and get message templates approved; then build WhatsApp order updates
 - [ ] Future update (only when the owner asks): dashboard switch to enable or disable payment methods such as bank transfer
 - [ ] Waiting on owner: correct the Custom Tray price on the two trays showing AED 50 and AED 0, then publish
+- [ ] Waiting on owner: redeploy the own Cloudflare copy (jachoco.hm-weeebsites.workers.dev); browsing no longer needs secret settings, ordering works only on the Lovable-published site, and pictures do not show on that copy
+- [ ] Waiting on owner: connect jachocolicious.com to this project (it does not open now, and Ziina confirmations are sent there)

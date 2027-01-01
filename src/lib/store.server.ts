@@ -10,10 +10,17 @@ import { resolveNotificationSettings } from "./notify";
 import { onlinePaymentReady, settleOpenPayment, startPayment } from "./ziina.server";
 import { retryDecision, type PaymentNow, type PreviousOrder } from "./checkout-retry";
 
-/** Reads only what visitors are allowed to see (active products, categories, zones, settings). */
+/** Orders, codes, accounts and private files need the secret key. A host without it refuses them instead of crashing. */
+const hasServerKey = () => Boolean(process.env["SUPABASE_URL"] && process.env["SUPABASE_SERVICE_ROLE_KEY"]);
+
+/**
+ * Reads only what visitors are allowed to see (active products, categories, zones).
+ * The address and publishable key are public, so the copies built into the app stand in when a host sets no variables.
+ */
 function publicClient() {
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
-  return createClient<Database>(process.env["SUPABASE_URL"]!, key, {
+  const key: string = process.env["SUPABASE_PUBLISHABLE_KEY"] || import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+  const url: string = process.env["SUPABASE_URL"] || import.meta.env["VITE_SUPABASE_URL"];
+  return createClient<Database>(url, key, {
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     global: {
       fetch: (input, init) => {
@@ -30,7 +37,10 @@ export async function loadStoreData(): Promise<StoreData> {
   const sb = publicClient();
   const [settings, categories, products, zones, onlinePayment] = await Promise.all([
     // Settings are admin-only in the database; the server reads them for visitors.
-    supabaseAdmin.from("site_settings").select("data").eq("id", 1).maybeSingle(),
+    // A host without the secret key still shows the shop, with the built-in default settings.
+    hasServerKey()
+      ? supabaseAdmin.from("site_settings").select("data").eq("id", 1).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
     sb.from("categories").select("id, slug, name_en, name_ar, description_en, description_ar, image_url").eq("is_active", true).order("sort_order").order("id"),
     sb
       .from("products")
@@ -39,7 +49,7 @@ export async function loadStoreData(): Promise<StoreData> {
       .order("sort_order")
       .order("id"),
     sb.from("delivery_zones").select("id, name_en, name_ar, fee, free_over").eq("is_active", true).order("sort_order").order("id"),
-    onlinePaymentReady(),
+    hasServerKey() ? onlinePaymentReady() : false,
   ]);
   const failed = settings.error ?? categories.error ?? products.error ?? zones.error;
   if (failed) {
@@ -66,10 +76,12 @@ type Held = { items: { product_id: string | null; quantity: number }[]; discount
 
 async function priceOrder(input: CheckoutInput, held: Held | null = null) {
   const ids = [...new Set(input.lines.map((l) => l.productId))];
+  // Without the secret key, cart totals come from what visitors may read, and no discount code can be looked up.
+  const catalogue = hasServerKey() ? supabaseAdmin : publicClient();
   const [products, zones, discount] = await Promise.all([
-    supabaseAdmin.from("products").select("id, name_en, name_ar, price, stock, is_active, options, images, allows_logo, custom_price").in("id", ids),
-    supabaseAdmin.from("delivery_zones").select("id, name_en, name_ar, fee, free_over").eq("is_active", true),
-    input.code
+    catalogue.from("products").select("id, name_en, name_ar, price, stock, is_active, options, images, allows_logo, custom_price").in("id", ids),
+    catalogue.from("delivery_zones").select("id, name_en, name_ar, fee, free_over").eq("is_active", true),
+    input.code && hasServerKey()
       ? supabaseAdmin.from("discounts").select("*").eq("code", input.code.trim().toUpperCase()).maybeSingle()
       : Promise.resolve({ data: undefined, error: null }),
   ]);
@@ -132,6 +144,7 @@ async function previousOrder(key: string) {
 }
 
 export async function placeOrder(input: PlaceOrderInput, origin: string | null = null): Promise<PlaceOrderResult> {
+  if (!hasServerKey()) return { ok: false, error: "ONLINE_UNAVAILABLE" };
   const previous = input.checkoutKey ? await previousOrder(input.checkoutKey) : null;
   const unpaid = previous?.status === "new" && previous.payment_status === "unpaid" && previous.payment_method === "online";
   const payment: PaymentNow = previous && unpaid ? await settleOpenPayment(previous.id) : "none";
@@ -233,6 +246,8 @@ export async function loadOrderByToken(token: string): Promise<{ order: OrderVie
 }
 
 export async function ownerExists(): Promise<boolean> {
+  // Unknown counts as "exists", so first-time setup is never offered and the owner can still sign in.
+  if (!hasServerKey()) return true;
   const { count, error } = await supabaseAdmin.from("user_roles").select("id", { count: "exact", head: true }).eq("role", "admin");
   if (error) {
     console.error("ownerExists failed", error);
@@ -272,6 +287,7 @@ export async function createOwner(password: string): Promise<{ ok: true } | { ok
 }
 
 export async function downloadMedia(path: string) {
+  if (!hasServerKey()) return { data: null, error: new Error("Pictures need the secret key") };
   return supabaseAdmin.storage.from("media").download(path);
 }
 
@@ -291,6 +307,7 @@ export async function saveCustomerLogo(file: File, maxBytes: number): Promise<Lo
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = LOGO_KINDS.find((k) => k.test(bytes));
   if (!kind) return { ok: false, error: "TYPE" };
+  if (!hasServerKey()) return { ok: false, error: "FAILED" };
   const path = `customer-logos/${crypto.randomUUID()}.${kind.ext}`;
   const { error } = await supabaseAdmin.storage.from("media").upload(path, bytes, { contentType: kind.type });
   if (error) {

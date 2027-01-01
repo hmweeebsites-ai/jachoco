@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createOwner, downloadMedia, loadStoreData, ownerExists, placeOrder, type PlaceOrderInput } from "@/lib/store.server";
-import { WEBHOOK_URL } from "@/lib/ziina.server";
+import { connectWebhook, handleWebhook, WEBHOOK_URL } from "@/lib/ziina.server";
+import { createHmac } from "node:crypto";
 
 const ADDRESS = "https://shop.example.supabase.co";
 const PUBLIC_KEY = "sb_publishable_test";
@@ -94,5 +95,22 @@ describe("pictures on a host with no master key", () => {
 
     expect(error).toBeNull();
     expect(calls.map((c) => [c.url, c.key])).toEqual([[`${ADDRESS}/storage/v1/object/media/products/a.jpg`, PUBLIC_KEY]]);
+  });
+});
+
+describe("payment confirmations across hosts", () => {
+  it("are accepted by another host with the same Ziina key, whatever other settings it has", async () => {
+    // One host connects the confirmations with Ziina.
+    const calls = host("ziina-test-key", { webhook: { success: true }, webhook_registered: { ok: true } });
+    await connectWebhook();
+    const secret = String(calls.find((c) => c.url.endsWith("/api/webhook"))!.body["secret"]);
+    const body = JSON.stringify({ event: "connection.check", data: { id: "x" } });
+    const signed = createHmac("sha256", secret).update(body).digest("hex");
+
+    // The confirmation then arrives at a host whose own webhook setting is something else.
+    vi.stubEnv("ZIINA_WEBHOOK_SECRET", "something-else");
+
+    expect((await handleWebhook(body, signed)).status).toBe(200);
+    expect((await handleWebhook(body, "0".repeat(64))).status).toBe(401);
   });
 });

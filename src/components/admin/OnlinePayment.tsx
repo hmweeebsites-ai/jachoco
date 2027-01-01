@@ -69,7 +69,7 @@ export function OnlinePaymentPanel() {
                 : tr("Payment confirmations are not connected yet.", "تأكيدات الدفع غير مربوطة بعد.")}
             </Row>
           </ul>
-          <Button className="mt-4" variant={s.webhookAt ? "outline" : "default"} disabled={!s.hasKey || !s.hasSecret || link.isPending} onClick={() => setAsk(true)}>
+          <Button className="mt-4" variant={s.webhookAt ? "outline" : "default"} disabled={!s.hasKey || link.isPending} onClick={() => setAsk(true)}>
             {link.isPending && <Loader2 className="animate-spin" />} {s.webhookAt ? tr("Connect again", "إعادة الربط") : tr("Connect Ziina to this website", "ربط Ziina بهذا الموقع")}
           </Button>
           <p className="mt-2 text-xs text-muted-foreground" dir="ltr">{s.webhookUrl}</p>

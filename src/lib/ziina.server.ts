@@ -6,7 +6,7 @@ import {
   type PayState, type PaymentView, type StartPaymentResult,
 } from "./ziina";
 import type { PaymentNow } from "./checkout-retry";
-import { hasServiceKey, publicClient, serverAction, serverKey, serverKeyHash, shopConfig, type ShopConfig } from "./server-db.server";
+import { hasServiceKey, publicClient, serverAction, serverKey, serverKeyHash, shopConfig, webhookSecret, type ShopConfig } from "./server-db.server";
 
 // Ziina's official API: https://docs.ziina.com/api-reference
 const API = "https://api-v2.ziina.com/api";
@@ -66,17 +66,16 @@ async function fetchIntent(id: string): Promise<Intent> {
   return parsed.data;
 }
 
-export type PaymentSetup = { hasKey: boolean; hasSecret: boolean; webhookAt: string | null; webhookUrl: string; enabled: boolean; ready: boolean };
+export type PaymentSetup = { hasKey: boolean; webhookAt: string | null; webhookUrl: string; enabled: boolean; ready: boolean };
 
 /** Card payment is offered only when everything a real payment needs is in place. */
 export function setupFrom(config: ShopConfig): PaymentSetup {
   const s = config.payment;
   const hasKey = Boolean(process.env["ZIINA_API_KEY"]);
-  const hasSecret = Boolean(process.env["ZIINA_WEBHOOK_SECRET"]);
   const webhookAt = s.webhook_url === WEBHOOK_URL ? (s.webhook_registered_at ?? null) : null;
   const enabled = s.online_enabled !== false;
-  // Only the host that receives Ziina's confirmations needs the webhook secret; every host needs a recognised server key.
-  return { hasKey, hasSecret, webhookAt, webhookUrl: WEBHOOK_URL, enabled, ready: hasKey && config.serverKnown && webhookAt !== null && enabled };
+  // Every host needs a server key the database recognises.
+  return { hasKey, webhookAt, webhookUrl: WEBHOOK_URL, enabled, ready: hasKey && config.serverKnown && webhookAt !== null && enabled };
 }
 
 export async function paymentSetup(): Promise<PaymentSetup> {
@@ -103,16 +102,15 @@ export async function trustThisServer(asOwner: SupabaseClient<Database>): Promis
   if (error) throw error;
 }
 
-export type ConnectResult = { ok: true; setup: PaymentSetup } | { ok: false; error: "NO_KEY" | "NO_SECRET" | "AUTH" | "FAILED" };
+export type ConnectResult = { ok: true; setup: PaymentSetup } | { ok: false; error: "NO_KEY" | "AUTH" | "FAILED" };
 
 /**
  * Tells Ziina where to send payment confirmations. Ziina keeps one address per account, so this replaces
  * any address set before, and Ziina offers no way to read the current one first.
  */
 export async function connectWebhook(): Promise<ConnectResult> {
-  const secret = process.env["ZIINA_WEBHOOK_SECRET"];
-  if (!process.env["ZIINA_API_KEY"]) return { ok: false, error: "NO_KEY" };
-  if (!secret) return { ok: false, error: "NO_SECRET" };
+  const secret = await webhookSecret();
+  if (!secret) return { ok: false, error: "NO_KEY" };
   try {
     const result = z.object({ success: z.boolean(), error: z.string().nullish() }).safeParse(await ziina("POST", "/webhook", { url: WEBHOOK_URL, secret }));
     if (!result.success || !result.data.success) {
@@ -302,9 +300,11 @@ const eventSchema = z.object({ event: z.string().max(100), data: z.object({ id: 
  * used only as a prompt: the payment is read again from Ziina before anything is recorded.
  */
 export async function handleWebhook(rawBody: string, signature: string | null): Promise<Response> {
-  const secret = process.env["ZIINA_WEBHOOK_SECRET"];
-  if (!secret) return new Response("Not configured", { status: 503 });
-  if (rawBody.length > 100_000 || !(await verifyZiinaSignature(rawBody, signature, secret))) return new Response("Invalid signature", { status: 401 });
+  // ZIINA_WEBHOOK_SECRET is what an earlier connection gave Ziina; it is accepted until the confirmations are connected again.
+  const secrets = [await webhookSecret(), process.env["ZIINA_WEBHOOK_SECRET"]].filter((s): s is string => !!s);
+  if (secrets.length === 0) return new Response("Not configured", { status: 503 });
+  const signed = rawBody.length <= 100_000 && (await Promise.all(secrets.map((s) => verifyZiinaSignature(rawBody, signature, s)))).includes(true);
+  if (!signed) return new Response("Invalid signature", { status: 401 });
 
   let json: unknown;
   try {

@@ -7,4 +7,4 @@
 - [ ] Future update (only when the owner asks): dashboard switch to enable or disable payment methods such as bank transfer
 - [ ] Waiting on owner: correct the Custom Tray price on the two trays showing AED 50 and AED 0, then publish
 - [ ] Waiting on owner: place one small real order on jachocolicious.com to confirm card payment end to end
-- [ ] Waiting on owner's choice: jachocolicious.com (on Cloudflare) rejects Ziina's payment confirmations, as its webhook secret differs from this project's
+- [ ] Waiting on owner: publish, let the Cloudflare copy update, then press Connect again in the dashboard's card payment settings so Ziina's confirmations are accepted on jachocolicious.com

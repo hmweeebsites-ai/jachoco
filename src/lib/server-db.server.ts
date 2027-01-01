@@ -27,15 +27,21 @@ const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toSt
 const encode = (text: string) => new TextEncoder().encode(text);
 
 /**
- * The key that proves to the database that a payment record comes from this server. It is worked out from the
- * Ziina key (which cannot be worked back from it), so a host needs no extra setting. Null without a Ziina key.
+ * A secret worked out from the Ziina key (which cannot be worked back from it), one for each purpose, so every host
+ * with that key arrives at the same value and needs no extra setting. Null without a Ziina key.
  */
-export async function serverKey(): Promise<string | null> {
+async function fromZiinaKey(purpose: string): Promise<string | null> {
   const ziina = process.env["ZIINA_API_KEY"];
   if (!ziina) return null;
   const key = await crypto.subtle.importKey("raw", encode(ziina), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return hex(await crypto.subtle.sign("HMAC", key, encode("ja-server-key-v1")));
+  return hex(await crypto.subtle.sign("HMAC", key, encode(purpose)));
 }
+
+/** Proves to the database that a payment record comes from this server. */
+export const serverKey = () => fromZiinaKey("ja-server-key-v1");
+
+/** Ziina signs its payment confirmations with this, once the confirmations are connected. */
+export const webhookSecret = () => fromZiinaKey("ja-webhook-v1");
 
 /** What the database stores to recognise the server key. */
 export async function serverKeyHash(key: string): Promise<string> {

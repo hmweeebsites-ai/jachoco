@@ -7,7 +7,8 @@ import { resolveSettings } from "./settings";
 import { OWNER_EMAIL } from "./owner";
 import { CHECKOUT_PAYMENT_METHODS, type CheckoutPaymentMethod } from "./checkout-schema";
 import { resolveNotificationSettings } from "./notify";
-import { onlinePaymentReady, startPayment } from "./ziina.server";
+import { onlinePaymentReady, settleOpenPayment, startPayment } from "./ziina.server";
+import { retryDecision, type PaymentNow, type PreviousOrder } from "./checkout-retry";
 
 /** Reads only what visitors are allowed to see (active products, categories, zones, settings). */
 function publicClient() {
@@ -60,7 +61,10 @@ export type CheckoutInput = {
   code: string | null;
 };
 
-async function priceOrder(input: CheckoutInput) {
+/** What an earlier order of this checkout is holding, counted as available while it is being replaced. */
+type Held = { items: { product_id: string | null; quantity: number }[]; discount_code: string | null };
+
+async function priceOrder(input: CheckoutInput, held: Held | null = null) {
   const ids = [...new Set(input.lines.map((l) => l.productId))];
   const [products, zones, discount] = await Promise.all([
     supabaseAdmin.from("products").select("id, name_en, name_ar, price, stock, is_active, options, images, allows_logo, custom_price").in("id", ids),
@@ -75,11 +79,13 @@ async function priceOrder(input: CheckoutInput) {
   }
   const activeZones = zones.data ?? [];
   const zone = activeZones.find((z) => z.id === input.zoneId) ?? null;
+  const heldStock = (id: string) => held?.items.reduce((n, i) => (i.product_id === id ? n + i.quantity : n), 0) ?? 0;
+  const code = (discount.data ?? null) as PricingDiscount | null;
   const totals = computeOrderTotals({
     lines: input.lines,
-    products: (products.data ?? []).map((p) => ({ ...p, options: asOptions(p.options), images: asImages(p.images) })),
+    products: (products.data ?? []).map((p) => ({ ...p, stock: p.stock + heldStock(p.id), options: asOptions(p.options), images: asImages(p.images) })),
     zone,
-    ...(input.code ? { discount: (discount.data ?? null) as PricingDiscount | null } : {}),
+    ...(input.code ? { discount: code && held?.discount_code === code.code ? { ...code, used_count: Math.max(code.used_count - 1, 0) } : code } : {}),
     now: new Date(),
   });
   return { totals, zone, zoneRequired: activeZones.length > 0, discountId: (discount.data as PricingDiscount | null | undefined)?.id ?? null };
@@ -107,12 +113,41 @@ export type PlaceOrderInput = CheckoutInput & {
   notes: string;
   paymentMethod: CheckoutPaymentMethod;
   language: "en" | "ar";
+  checkoutKey?: string | undefined;
 };
 /** payUrl is Ziina's payment page for a card order; without it the customer pays from their order page. */
-export type PlaceOrderResult = { ok: true; token: string; orderNumber: string; payUrl: string | null } | { ok: false; error: string; productId?: string };
+export type PlaceOrderResult = { ok: true; token: string; orderNumber: string; payUrl: string | null; existing?: "paid" | "processing" } | { ok: false; error: string; productId?: string };
+
+/** The order this browser's checkout key belongs to, if any. */
+async function previousOrder(key: string) {
+  const { data, error } = await supabaseAdmin
+    .from("orders")
+    .select("id, public_token, order_number, status, payment_status, payment_method, customer_phone, area, villa_number, paid_at, discount_code, order_items(product_id, options_en, quantity, logo_path, custom_note)")
+    .eq("checkout_key", key)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const { order_items, ...order } = data;
+  return { ...order, items: order_items } satisfies PreviousOrder & Held & { id: string };
+}
 
 export async function placeOrder(input: PlaceOrderInput, origin: string | null = null): Promise<PlaceOrderResult> {
-  const { totals, zone, zoneRequired, discountId } = await priceOrder(input);
+  const previous = input.checkoutKey ? await previousOrder(input.checkoutKey) : null;
+  const unpaid = previous?.status === "new" && previous.payment_status === "unpaid" && previous.payment_method === "online";
+  const payment: PaymentNow = previous && unpaid ? await settleOpenPayment(previous.id) : "none";
+
+  let priced = await priceOrder(input, previous);
+  const decision =
+    previous && priced.totals.ok
+      ? retryDecision(previous, { phone: input.phone, area: input.area, villa: input.villa, items: priced.totals.items }, payment, new Date())
+      : "new";
+  if (previous && decision === "show") {
+    const paid = payment === "paid" || previous.payment_status === "paid";
+    return { ok: true, token: previous.public_token, orderNumber: previous.order_number, payUrl: null, existing: paid ? "paid" : "processing" };
+  }
+  // A separate order holds nothing of the earlier one.
+  if (previous && decision === "new") priced = await priceOrder(input);
+  const { totals, zone, zoneRequired, discountId } = priced;
   if (!totals.ok) return { ok: false, error: totals.error, ...(totals.productId ? { productId: totals.productId } : {}) };
   if (zoneRequired && !zone) return { ok: false, error: "ZONE_REQUIRED" };
   if (totals.discountProblem) return { ok: false, error: "DISCOUNT_INVALID" };
@@ -122,6 +157,9 @@ export async function placeOrder(input: PlaceOrderInput, origin: string | null =
   if (input.paymentMethod === "online" && (!(await onlinePaymentReady()) || totals.total < 2)) return { ok: false, error: "ONLINE_UNAVAILABLE" };
 
   const payload = {
+    checkout_key: input.checkoutKey ?? "",
+    previous_order_id: previous?.id ?? "",
+    reuse: decision === "reuse",
     customer_name: input.name,
     customer_phone: input.phone,
     customer_email: input.email ?? "",

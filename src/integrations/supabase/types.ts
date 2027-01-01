@@ -366,6 +366,7 @@ export type Database = {
           address: string
           admin_notes: string
           area: string
+          checkout_key: string | null
           created_at: string
           customer_email: string | null
           customer_name: string
@@ -397,6 +398,7 @@ export type Database = {
           address: string
           admin_notes?: string
           area?: string
+          checkout_key?: string | null
           created_at?: string
           customer_email?: string | null
           customer_name: string
@@ -427,6 +429,7 @@ export type Database = {
           address?: string
           admin_notes?: string
           area?: string
+          checkout_key?: string | null
           created_at?: string
           customer_email?: string | null
           customer_name?: string

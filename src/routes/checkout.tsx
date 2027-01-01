@@ -19,6 +19,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SectionTitle, StoreLayout } from "@/components/store/StoreLayout";
+import { PendingOrderNotice } from "@/components/store/PendingOrderNotice";
+import { readPending, savePending } from "@/lib/pending-order";
 
 export const Route = createFileRoute("/checkout")({
   loader: ({ context }) => context.queryClient.ensureQueryData(storeQuery),
@@ -86,6 +88,18 @@ function Checkout() {
   const [leaving, setLeaving] = useState(false);
   const canPay = data.onlinePayment;
 
+  // Back from the payment page, a phone can show this page exactly as it was left: go to the saved order instead.
+  useEffect(() => {
+    const restore = (e: PageTransitionEvent) => {
+      const token = e.persisted ? readPending()?.token : undefined;
+      if (!token) return;
+      setLeaving(false);
+      void navigate({ to: "/order/$token", params: { token }, replace: true });
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, [navigate]);
+
   const rows = lines.flatMap((line) => {
     const product = products.find((p) => p.id === line.productId);
     return product ? [{ line, product, unit: unitPrice(product, line.choices, product.allows_logo && line.custom === true) }] : [];
@@ -141,7 +155,7 @@ function Checkout() {
 
   const place = useMutation({
     mutationFn: (input: z.infer<typeof orderSchema>) => submit({ data: input }),
-    onSuccess: async (result) => {
+    onSuccess: async (result, input) => {
       if (!result.ok) {
         toast.error(orderErrorText[result.error] ?? tr("Your order could not be placed. Please try again.", "تعذر إتمام طلبك. حاول مرة أخرى."));
         if (result.error === "DISCOUNT_INVALID") setApplied(null);
@@ -154,9 +168,17 @@ function Checkout() {
       } catch {
         // Saving is a convenience; the order itself is already placed.
       }
-      // The order is saved and waiting for payment: the cart is emptied so paying again never makes a second order.
+      if (input.checkoutKey) savePending({ key: input.checkoutKey, token: result.token, orderNumber: result.orderNumber });
+      if (result.existing) {
+        toast.info(
+          result.existing === "paid"
+            ? tr("You already paid for this order. Here it is.", "سبق أن دفعتم هذا الطلب. هذه تفاصيله.")
+            : tr("You have an order being paid. Check it before ordering again.", "لديكم طلب قيد الدفع. تحققوا منه قبل الطلب مجددًا."),
+        );
+      }
+      // The order is saved: the cart is emptied. Ordering again before paying updates this same order.
       if (result.payUrl) setLeaving(true);
-      clear();
+      if (result.existing !== "processing") clear();
       if (result.payUrl) {
         window.location.assign(result.payUrl);
         return;
@@ -209,7 +231,11 @@ function Checkout() {
       toast.error(orderErrorText["LOGO_REQUIRED"] ?? "");
       return;
     }
-    place.mutate(parsed.data);
+    const pending = readPending();
+    const checkoutKey = pending?.key ?? crypto.randomUUID();
+    // Saved before sending, so a retry after a lost connection still finds the same order.
+    savePending({ ...pending, key: checkoutKey });
+    place.mutate({ ...parsed.data, checkoutKey });
   }
 
   function shareLocation() {
@@ -263,6 +289,7 @@ function Checkout() {
       <StoreLayout>
         <section className="mx-auto max-w-xl px-4 py-20 text-center">
           <h1 className="text-3xl text-primary">{tr("Your cart is empty", "سلتك فارغة")}</h1>
+          <PendingOrderNotice />
           <Button asChild className="mt-6">
             <Link to="/shop">{tr("Browse the shop", "تصفّح المتجر")}</Link>
           </Button>
@@ -387,6 +414,13 @@ function Checkout() {
                   <span className="min-w-0">
                     <span className="block truncate">{pick(product, "name")}</span>
                     <span className="text-muted-foreground">× {line.quantity}</span>
+                    {product.allows_logo && (
+                      <span className="block text-xs text-muted-foreground">
+                        <span className="block">{line.custom ? tr("Custom Tray", "صينية مخصصة") : tr("Regular Tray", "صينية عادية")}</span>
+                        {line.logoPath && <span className="block truncate">{tr("Image", "الصورة")}: <span dir="ltr">{line.logoName ?? tr("attached", "مرفق")}</span></span>}
+                        {line.note && <span className="block whitespace-pre-line break-words">{tr("Special requests", "طلبات خاصة")}: {line.note}</span>}
+                      </span>
+                    )}
                   </span>
                   <span>{money(unit * line.quantity, lang)}</span>
                 </li>

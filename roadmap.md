@@ -5,3 +5,4 @@
 - [ ] Waiting on owner: publish, confirm the test email arrived at ja.chocolicious@icloud.com, and decide whether to switch on customer order emails (built, off)
 - [ ] Waiting on owner: connect an official WhatsApp Business account and get message templates approved; then build WhatsApp order updates
 - [ ] Future update (only when the owner asks): dashboard switch to enable or disable payment methods such as bank transfer
+- [ ] Waiting on owner: correct the Custom Tray price on the two trays showing AED 50 and AED 0, then publish

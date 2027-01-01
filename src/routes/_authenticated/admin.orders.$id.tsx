@@ -59,7 +59,7 @@ function OrderDetails() {
   const o = order.data;
   if (!o) return <div>{back}<p className="mt-6 text-muted-foreground">{tr("This order does not exist.", "هذا الطلب غير موجود.")}</p></div>;
   const next = NEXT_STEP[o.status];
-  const hasCustomTray = o.items.some((item) => item.logo_path);
+  const hasCustomerDetails = o.items.some((item) => item.logo_path || item.custom_note);
   const opt = (map: Parameters<typeof bi>[0], key: string) => tr(bi(map, key).en, bi(map, key).ar);
 
   return (
@@ -78,7 +78,7 @@ function OrderDetails() {
           {next ? tr(next.hintEn, next.hintAr) : o.status === "delivered" ? tr("Delivered. This order is complete.", "تم التوصيل. هذا الطلب مكتمل.") : tr("This order is cancelled. Its products are back in stock.", "هذا الطلب ملغي. عادت منتجاته إلى المخزون.")}
         </p>
         {o.payment_method === "online" && o.payment_status === "unpaid" && o.status !== "cancelled" && <p className="mt-1 text-sm font-medium text-destructive">{tr("Not paid yet: the customer has not completed the card payment. Wait for the payment before preparing this order.", "غير مدفوع بعد: لم يُكمل العميل الدفع بالبطاقة. انتظر الدفع قبل تحضير هذا الطلب.")}</p>}
-        {hasCustomTray && <p className="mt-1 text-sm">{tr("This order has a Custom Tray: the customer's logo is under Products below.", "في هذا الطلب صينية مخصصة: شعار العميل موجود في قسم المنتجات أدناه.")}</p>}
+        {hasCustomerDetails && <p className="mt-1 text-sm font-medium">{tr("The customer added an image or instructions: see Products below.", "أضاف العميل صورة أو تعليمات: انظر قسم المنتجات أدناه.")}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
           {next && <Button disabled={update.isPending} onClick={() => update.mutate({ status: next.to })}><Check /> {tr(next.en, next.ar)}</Button>}
           {o.payment_status === "unpaid" && o.status !== "cancelled" && <Button variant="outline" disabled={update.isPending} onClick={() => update.mutate({ payment_status: "paid" })}>{tr("Mark as paid", "تحديد كمدفوع")}</Button>}
@@ -117,7 +117,7 @@ function OrderDetails() {
                     <p className="text-sm text-muted-foreground">{[pick(item, "options"), `${money(item.unit_price, lang)} × ${item.quantity}`].filter(Boolean).join(" · ")}</p>
                     {item.logo_path && <p className="mt-1 inline-block rounded-sm bg-gold/30 px-2 py-0.5 text-xs font-medium text-burgundy-deep">{tr("Custom Tray", "صينية مخصصة")}</p>}
                     {item.custom_note && (
-                      <p className="mt-2 rounded-md bg-accent px-3 py-2 text-sm whitespace-pre-line"><span className="font-medium">{tr("Special requests", "طلبات خاصة")}:</span> {item.custom_note}</p>
+                      <p className="mt-2 rounded-md bg-accent px-3 py-2 text-sm whitespace-pre-line break-words"><span className="font-medium">{tr("Special requests", "طلبات خاصة")}:</span> {item.custom_note}</p>
                     )}
                     {item.logo_path && <CustomerLogo path={item.logo_path} />}
                   </div>
@@ -192,25 +192,31 @@ function OrderDetails() {
   );
 }
 
-/** The logo a customer uploaded with a custom tray. The link is made only when the admin asks for it. */
+/** The logo or image a customer uploaded with a custom tray. The link is made only when the admin asks for it. */
 function CustomerLogo({ path }: { path: string }) {
   const { tr } = useLang();
   const link = useQuery({ queryKey: ["admin", "customer-logo", path], queryFn: () => customerLogoLink(path), staleTime: 30 * 60_000 });
   const isImage = !path.endsWith(".pdf");
-  if (link.isPending) return <p className="mt-2 text-sm text-muted-foreground">{tr("Loading the customer's logo…", "جارٍ تحميل شعار العميل…")}</p>;
+  const name = tr("Customer's image", "صورة العميل");
+  if (link.isPending) return <p className="mt-2 text-sm text-muted-foreground">{tr("Loading the customer's image…", "جارٍ تحميل صورة العميل…")}</p>;
   if (link.isError) {
     return (
       <p className="mt-2 text-sm text-destructive">
-        {tr("The customer's logo could not be opened.", "تعذر فتح شعار العميل.")}{" "}
+        {tr("The customer's image could not be opened.", "تعذر فتح صورة العميل.")}{" "}
         <button type="button" className="underline underline-offset-4" onClick={() => void link.refetch()}>{tr("Try again", "حاول مرة أخرى")}</button>
       </p>
     );
   }
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-3">
-      {isImage && <img src={link.data} alt={tr("Customer's logo", "شعار العميل")} className="h-20 w-20 rounded-md border border-border bg-white object-contain p-1" />}
-      <a href={link.data} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline">
-        <Paperclip className="size-4" /> {tr("Open the customer's logo", "فتح شعار العميل")}
+    <div className="mt-2">
+      <p className="text-sm font-medium">{name}</p>
+      {isImage && (
+        <a href={link.data} target="_blank" rel="noreferrer" className="mt-1 block w-fit max-w-full">
+          <img src={link.data} alt={name} className="h-40 w-40 max-w-full rounded-md border border-border bg-white object-contain p-1" />
+        </a>
+      )}
+      <a href={link.data} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline">
+        <Paperclip className="size-4" /> {tr("Open full size", "فتح بالحجم الكامل")}
       </a>
     </div>
   );

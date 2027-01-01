@@ -9,6 +9,7 @@ import { money } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { BEAR_URL } from "@/components/store/Mascot";
 import { SectionTitle, StoreLayout } from "@/components/store/StoreLayout";
+import { PendingOrderNotice } from "@/components/store/PendingOrderNotice";
 
 export const Route = createFileRoute("/cart")({
   loader: ({ context }) => context.queryClient.ensureQueryData(storeQuery),
@@ -47,6 +48,7 @@ function CartPage() {
           <div className="mt-12 text-center">
             <img src={BEAR_URL} alt="" width={446} height={480} className="mx-auto mb-5 h-28 w-auto" />
             <p className="text-muted-foreground">{tr("Your cart is empty.", "سلتك فارغة.")}</p>
+            <PendingOrderNotice />
             <Button asChild className="mt-6">
               <Link to="/shop">{tr("Browse the shop", "تصفّح المتجر")}</Link>
             </Button>
@@ -81,7 +83,7 @@ function CartPage() {
                       {product.allows_logo && line.custom && !line.logoPath && (
                         <p className="mt-1 text-sm text-destructive">{tr("A Custom Tray needs your logo. Please remove it and add it again with your logo.", "الصينية المخصصة تحتاج شعارك. يرجى إزالتها وإضافتها مجددًا مع شعارك.")}</p>
                       )}
-                      {product.allows_logo && line.custom && line.note && <p className="text-sm whitespace-pre-line text-muted-foreground">{tr("Special requests", "طلبات خاصة")}: {line.note}</p>}
+                      {product.allows_logo && line.custom && line.note && <p className="text-sm whitespace-pre-line break-words text-muted-foreground">{tr("Special requests", "طلبات خاصة")}: {line.note}</p>}
                       <p className="mt-1 text-sm text-muted-foreground">{money(unit, lang)}</p>
                       {line.quantity > product.stock && (
                         <p className="mt-1 text-sm text-destructive">

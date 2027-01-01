@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { createFileRoute, Link, notFound, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { forgetPending } from "@/lib/pending-order";
 import { CheckCircle2, CreditCard } from "lucide-react";
 import { storeQuery } from "@/lib/store.queries";
 import { getOrder } from "@/lib/store.functions";
@@ -66,6 +68,10 @@ function OrderPage() {
   const paid = order.payment_status === "paid";
   const awaitingCard = online && order.payment_status === "unpaid" && order.status !== "cancelled";
   const bank = bankTransferText(settings.payment, lang);
+  const settled = paid || order.status === "cancelled";
+  useEffect(() => {
+    if (settled) forgetPending(order.public_token);
+  }, [settled, order.public_token]);
   const t = (map: Parameters<typeof bi>[0], key: string) => { const l = bi(map, key); return tr(l.en, l.ar); };
 
   return (
@@ -131,7 +137,7 @@ function OrderPage() {
                   <p className="truncate text-lg">{pick(item, "name")}</p>
                   <p className="text-sm text-muted-foreground">{[pick(item, "options"), `${money(item.unit_price, lang)} × ${item.quantity}`].filter(Boolean).join(" · ")}</p>
                   {item.logo_path && <p className="text-sm text-forest">{tr("Custom Tray — your logo is attached", "صينية مخصصة — شعارك مرفق")}</p>}
-                  {item.custom_note && <p className="text-sm whitespace-pre-line text-muted-foreground">{tr("Special requests", "طلبات خاصة")}: {item.custom_note}</p>}
+                  {item.custom_note && <p className="text-sm whitespace-pre-line break-words text-muted-foreground">{tr("Special requests", "طلبات خاصة")}: {item.custom_note}</p>}
                 </div>
                 <span className="font-medium">{money(item.line_total, lang)}</span>
               </li>

@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { shrinkImage } from "@/lib/shrink-image";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileCheck2, Loader2, Minus, Plus, Upload, X } from "lucide-react";
+import { Loader2, Minus, Plus, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { storeQuery } from "@/lib/store.queries";
 import { useLang } from "@/lib/i18n";
@@ -42,8 +43,14 @@ export const Route = createFileRoute("/product/$slug")({
   },
   notFoundComponent: ProductNotFound,
   errorComponent: () => <ProductNotFound />,
-  component: ProductPage,
+  component: ProductRoute,
 });
+
+/** Each product starts with an empty form: one tray's image and note never carry over to another. */
+function ProductRoute() {
+  const { slug } = Route.useParams();
+  return <ProductPage key={slug} />;
+}
 
 function ProductNotFound() {
   const { tr } = useLang();
@@ -66,21 +73,22 @@ function ProductPage() {
   const [imageIndex, setImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [choices, setChoices] = useState<number[]>([]);
-  const [logo, setLogo] = useState<{ path: string; name: string } | null>(null);
+  const [logo, setLogo] = useState<{ path: string; name: string; preview: string } | null>(null);
   const [note, setNote] = useState("");
   const [logoMissing, setLogoMissing] = useState(false);
   const [custom, setCustom] = useState(false);
   const sendLogo = useServerFn(uploadCustomerLogo);
   const uploadLogo = useMutation({
-    mutationFn: async (file: File) => {
-      if (file.size > LOGO_MAX_BYTES) return { result: { ok: false as const, error: "SIZE" as const }, name: file.name };
+    mutationFn: async (chosen: File) => {
+      const file = await shrinkImage(chosen, LOGO_MAX_BYTES);
+      if (file.size > LOGO_MAX_BYTES) return { result: { ok: false as const, error: "SIZE" as const }, file };
       const body = new FormData();
       body.append("file", file);
-      return { result: await sendLogo({ data: body }), name: file.name };
+      return { result: await sendLogo({ data: body }), file };
     },
-    onSuccess: ({ result, name: fileName }) => {
+    onSuccess: ({ result, file }) => {
       if (result.ok) {
-        setLogo({ path: result.path, name: fileName });
+        setLogo({ path: result.path, name: file.name, preview: URL.createObjectURL(file) });
         return;
       }
       const text =
@@ -88,10 +96,10 @@ function ProductPage() {
           ? tr("The file is too large. Please choose one under 5 MB.", "الملف كبير جدًا. يرجى اختيار ملف أقل من 5 ميغابايت.")
           : result.error === "TYPE"
             ? tr("Please upload a PNG or JPG image.", "يرجى رفع صورة بصيغة PNG أو JPG.")
-            : tr("The logo could not be uploaded. Please try again.", "تعذر رفع الشعار. حاول مرة أخرى.");
+            : tr("The image could not be uploaded. Please try again.", "تعذر رفع الصورة. حاول مرة أخرى.");
       toast.error(text);
     },
-    onError: () => toast.error(tr("The logo could not be uploaded. Please try again.", "تعذر رفع الشعار. حاول مرة أخرى.")),
+    onError: () => toast.error(tr("The image could not be uploaded. Please try again.", "تعذر رفع الصورة. حاول مرة أخرى.")),
   });
 
   if (!product) return <ProductNotFound />;
@@ -199,20 +207,20 @@ function ProductPage() {
                 </RadioGroup>
                 {isCustom && (<>
                 <div>
-                  <Label htmlFor="tray-logo">{tr("Your logo", "شعارك")}<span aria-hidden="true" className="text-destructive"> *</span></Label>
-                  <p className="text-xs text-muted-foreground">{tr("PNG or JPG image, up to 5 MB.", "صورة PNG أو JPG، حتى 5 ميغابايت.")}</p>
+                  <Label htmlFor="tray-logo">{tr("Your logo or image", "شعارك أو صورتك")}<span aria-hidden="true" className="text-destructive"> *</span></Label>
+                  <p className="text-xs text-muted-foreground">{tr("A PNG or JPG picture from your phone or computer.", "صورة PNG أو JPG من هاتفكم أو جهازكم.")}</p>
                   {logo ? (
                     <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm">
-                      <FileCheck2 className="size-4 text-forest" />
+                      <img src={logo.preview} alt={tr("Your image", "صورتك")} className="size-14 rounded-sm border border-border bg-white object-contain" />
                       <span className="truncate" dir="ltr">{logo.name}</span>
-                      <button type="button" className="p-1 text-muted-foreground hover:text-destructive" aria-label={tr("Remove logo", "إزالة الشعار")} onClick={() => setLogo(null)}>
+                      <button type="button" className="p-2 text-muted-foreground hover:text-destructive" aria-label={tr("Remove image", "إزالة الصورة")} onClick={() => setLogo(null)}>
                         <X className="size-4" />
                       </button>
                     </div>
                   ) : (
                     <label htmlFor="tray-logo" className={`mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border bg-background px-4 py-4 text-sm hover:border-primary ${uploadLogo.isPending ? "pointer-events-none opacity-60" : ""}`}>
                       {uploadLogo.isPending ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-                      {uploadLogo.isPending ? tr("Uploading…", "جارٍ الرفع…") : tr("Choose a file", "اختر ملفًا")}
+                      {uploadLogo.isPending ? tr("Uploading…", "جارٍ الرفع…") : tr("Upload an image", "ارفع صورة")}
                     </label>
                   )}
                   <input

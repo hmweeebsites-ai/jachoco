@@ -65,5 +65,7 @@ export const orderSchema = checkoutSchema.extend({
   address: z.string().trim().max(500),
   notes: z.string().trim().max(500),
   paymentMethod: z.enum(PAYMENT_METHODS),
+  /** Kept by the customer's browser until the order is paid, so a retry updates the same order. */
+  checkoutKey: z.string().uuid().optional(),
   language: z.enum(["en", "ar"]),
 });

@@ -57,6 +57,13 @@
       "when": 1798282768572,
       "tag": "0007_retire_stored_push_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798807557906,
+      "tag": "0008_reuse_pending_order_on_retry",
+      "breakpoints": true
     }
   ]
 }

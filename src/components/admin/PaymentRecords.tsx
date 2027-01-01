@@ -69,7 +69,8 @@ export function PaymentRecords({ orderId, token, online }: { orderId: string; to
                 {typeof last4 === "string" && last4 && <div><dt className="inline">{tr("Card:", "البطاقة:")} </dt><dd className="inline" dir="ltr">{typeof brand === "string" ? brand : ""} •••• {last4}</dd></div>}
                 {typeof fee === "number" && fee > 0 && <div><dt className="inline">{tr("Ziina fee:", "رسوم Ziina:")} </dt><dd className="inline">{money(fee / 100, lang)}</dd></div>}
                 {p.intent_id && <div><dt className="inline">{tr("Ziina payment ID:", "رقم العملية لدى Ziina:")} </dt><dd className="inline break-all" dir="ltr">{p.intent_id}</dd></div>}
-                {p.status === "review" && <div className="text-destructive">{tr("Ziina took a payment that does not match this order's total. Check it in your Ziina account before preparing the order.", "استلمت Ziina دفعة لا تطابق إجمالي هذا الطلب. تحقق منها في حساب Ziina قبل تحضير الطلب.")}</div>}
+                {p.status === "review" && p.error_message === "DUPLICATE_PAYMENT" && <div className="text-destructive">{tr("This order was already paid, so this is a second charge. Refund it in your Ziina account.", "هذا الطلب مدفوع مسبقًا، لذا فهذه دفعة ثانية. أعد المبلغ من حسابك في Ziina.")}</div>}
+                {p.status === "review" && p.error_message !== "DUPLICATE_PAYMENT" && <div className="text-destructive">{tr("Ziina took a payment that does not match this order's total. Check it in your Ziina account before preparing the order.", "استلمت Ziina دفعة لا تطابق إجمالي هذا الطلب. تحقق منها في حساب Ziina قبل تحضير الطلب.")}</div>}
                 {p.status === "failed" && p.error_message && <div dir="auto">{tr("Reason:", "السبب:")} {tr(...paymentReason(p.error_message))}</div>}
               </dl>
             </li>

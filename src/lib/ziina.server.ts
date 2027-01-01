@@ -5,6 +5,7 @@ import {
   PRODUCTION_URL, ZIINA_MIN_MINOR, ZIINA_STATUSES, canContinue, isShopAccountProblem, returnBase, returnUrls, sha256Hex, toMinorUnits, verifyZiinaSignature, ziinaErrorCode,
   type PayState, type PaymentView, type StartPaymentResult,
 } from "./ziina";
+import type { PaymentNow } from "./checkout-retry";
 
 // Ziina's official API: https://docs.ziina.com/api-reference
 const API = "https://api-v2.ziina.com/api";
@@ -224,6 +225,28 @@ export async function startPayment(token: string, origin: string | null): Promis
     if (!(e instanceof ZiinaError)) console.error("startPayment failed", e);
     await supabaseAdmin.from("payments").update({ status: "failed", error_message: code }).eq("id", created.data.id);
     return { ok: false, error: isShopAccountProblem(code) ? "SHOP_ACCOUNT" : "FAILED" };
+  }
+}
+
+/** What is happening with an order's card payment right now, asking Ziina itself. */
+export async function settleOpenPayment(orderId: string): Promise<PaymentNow> {
+  const { data, error } = await supabaseAdmin.from("payments").select(PAYMENT_COLUMNS).eq("order_id", orderId).in("status", ["creating", "pending", "review"]).order("created_at", { ascending: false });
+  if (error) throw error;
+  // Money that needs checking must not have its order changed underneath it.
+  if (data.some((p) => p.status === "review")) return "processing";
+  const open = data[0];
+  if (!open) return "none";
+  if (!open.intent_id) return Date.now() - new Date(open.created_at).getTime() < 60_000 ? "processing" : "none";
+  try {
+    const intent = await fetchIntent(open.intent_id);
+    const result = await applyIntent(intent);
+    if (result === "paid") return "paid";
+    if (result === "failed" || result === "cancelled") return "none";
+    return result === "pending" && canContinue(intent.status) ? "open" : "processing";
+  } catch (e) {
+    // Not knowing is treated as "may be paying": the order is left alone.
+    if (!(e instanceof ZiinaError)) console.error("settleOpenPayment failed", e);
+    return "processing";
   }
 }
 

@@ -1,5 +1,4 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
-import { notifyOwner } from "@lovable.dev/email-js";
 import { p256 } from "@noble/curves/nist.js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Tables } from "@/integrations/supabase/types";
@@ -60,13 +59,11 @@ async function pushOnce(sub: Sub, message: PushMessage, vapid: Vapid): Promise<O
   }
 }
 
-const EMAIL_RETRY = new Set(["rate_limited", "queue_unavailable", "request_failed", "owner_unavailable"]);
-
-async function sendOwnerEmail(subject: string, text: string, key: string): Promise<Outcome> {
-  const result = await notifyOwner({ subject, text }, { apiKey: process.env["LOVABLE_API_KEY"], idempotencyKey: key });
-  if (result.sent) return { status: "sent" };
-  return { status: EMAIL_RETRY.has(result.reason) ? "retry" : "failed", error: `${result.reason}: ${result.message}`.slice(0, 300) };
-}
+/**
+ * Shop alert emails never go to the Lovable project owner. Sending to the address in the notification settings
+ * needs the shop's own email domain, so until that is set up no alert email leaves.
+ */
+const EMAIL_WAITING = "Your email domain is not set up yet, so this email was not sent";
 
 function lang(value: string): "en" | "ar" {
   return value === "ar" ? "ar" : "en";
@@ -90,10 +87,7 @@ async function deliver(row: Delivery, subs: Map<string, Sub>, vapid: Vapid | nul
     }
     return sendPush(sub, { ...text, url: `/order/${data.token ?? ""}`, tag: row.dedupe_key, lang: row.lang }, vapid);
   }
-  if (row.channel === "email_admin") {
-    const link = row.order_id ? `${SITE_URL}/admin/orders/${row.order_id}` : `${SITE_URL}/admin/products`;
-    return sendOwnerEmail(text.title, `${text.title}\n${text.body}\n\n${link}`, `notification-${row.id}`);
-  }
+  if (row.channel === "email_admin") return { status: "skipped", error: EMAIL_WAITING };
   // Customer email and WhatsApp are not connected yet: nothing is sent and nothing is pretended.
   return { status: "skipped", error: "This channel is not set up yet" };
 }
@@ -205,11 +199,7 @@ export async function sendTest(channel: "in_app" | "push" | "email", userId: str
     const { error } = await supabaseAdmin.from("notifications").insert({ kind: "test", dedupe_key: `test:${id}`, data: {} });
     return { ok: !error, detail: error ? error.message : "" };
   }
-  const text = adminText("test", {}, language);
-  if (channel === "email") {
-    const out = await sendOwnerEmail(text.title, text.body, `notification-test-${id}`);
-    return { ok: out.status === "sent", detail: "error" in out ? out.error : "" };
-  }
+  if (channel === "email") return { ok: false, detail: "NO_DOMAIN" };
   const { data: subs } = await supabaseAdmin.from("push_subscriptions").select(SUB_COLUMNS).eq("audience", "admin").eq("user_id", userId).limit(10);
   if (!subs || subs.length === 0) return { ok: false, detail: "NO_DEVICE" };
   const vapid = await vapidKeys();

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,7 +10,7 @@ import {
 } from "@/lib/admin-notifications";
 import { flushNotifications, testNotification } from "@/lib/notify.functions";
 import {
-  ADMIN_CHANNELS, ADMIN_EVENTS, CUSTOMER_EMAIL_READY, CUSTOMER_EVENTS, WHATSAPP_READY, adminText, customerText,
+  ADMIN_CHANNELS, ADMIN_EMAIL_READY, ADMIN_EVENTS, CUSTOMER_EMAIL_READY, CUSTOMER_EVENTS, WHATSAPP_READY, adminEmailRecipient, adminText, customerText,
   type AdminChannel, type AdminEvent, type CustomerEvent, type NotificationSettings,
 } from "@/lib/notify";
 import { playChime } from "@/lib/sound";
@@ -19,6 +19,8 @@ import { dateTime } from "@/lib/format";
 import { STATUS_LABEL, bi, type Bi } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Confirm, Loading, LoadError, PageHeader, Panel } from "@/components/admin/ui";
@@ -156,6 +158,16 @@ function Settings() {
     <div className="space-y-6">
       <PhoneAlerts />
 
+      <AlertEmail
+        saved={s.email_to}
+        saving={save.isPending}
+        onSave={(email_to) => {
+          const next = { ...s, email_to };
+          setS(next);
+          save.mutate(next, { onSuccess: () => toast.success(tr("Notification email saved", "تم حفظ بريد الإشعارات")) });
+        }}
+      />
+
       <Panel title={tr("Sound", "الصوت")} hint={tr("A short chime plays when an alert arrives while the dashboard is open.", "تُسمع نغمة قصيرة عند وصول تنبيه ولوحة التحكم مفتوحة.")}>
         <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
           <label className="flex items-center gap-2 text-sm"><Switch checked={s.sound.enabled} onCheckedChange={(v) => update({ ...s, sound: { ...s.sound, enabled: v } })} /> {tr("Play a sound", "تشغيل الصوت")}</label>
@@ -202,7 +214,7 @@ function Settings() {
         </div>
         <ul className="mt-4 space-y-1 text-xs text-muted-foreground">
           <li>{tr("Phone alerts reach only the devices where you pressed “Enable Phone Notifications”.", "إشعارات الهاتف تصل فقط إلى الأجهزة التي ضغطت فيها «تفعيل إشعارات الهاتف».")}</li>
-          <li>{tr("Emails go to the project owner, at the address the owner signs in to Lovable with. A different address needs your own email domain.", "تُرسل الرسائل إلى مالك المشروع على العنوان الذي يسجّل به الدخول إلى Lovable. استخدام عنوان آخر يتطلب نطاق بريد خاصًا بك.")}</li>
+          <li>{tr("Email alerts go only to the notification email above, never to customers.", "تنبيهات البريد تخص بريد الإشعارات أعلاه فقط، ولا تُرسل إلى العملاء.")}</li>
         </ul>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
           <span>{tr("Language of emails to you:", "لغة الرسائل المرسلة إليك:")}</span>
@@ -251,6 +263,37 @@ function Settings() {
   );
 }
 
+function AlertEmail({ saved, saving, onSave }: { saved: string; saving: boolean; onSave: (email: string) => void }) {
+  const { tr } = useLang();
+  const [value, setValue] = useState(saved);
+  const [error, setError] = useState(false);
+  useEffect(() => setValue(saved), [saved]);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const email = value.trim() ? adminEmailRecipient(value) : "";
+    setError(email === null);
+    if (email !== null) onSave(email);
+  }
+
+  return (
+    <Panel title={tr("Email for store alerts", "بريد تنبيهات المتجر")} hint={tr("The address for new order, payment received and order update emails. Customers' own emails are kept separate.", "العنوان الخاص برسائل الطلبات الجديدة واستلام الدفع وتحديثات الطلبات. بريد العملاء منفصل عنه.")}>
+      <form onSubmit={submit} noValidate className="max-w-xl">
+        <Label htmlFor="alert-email">{tr("Notification email", "بريد الإشعارات")}</Label>
+        <div className="mt-1.5 flex flex-wrap gap-2">
+          <Input id="alert-email" type="email" dir="ltr" maxLength={254} className="min-w-0 flex-1 basis-56" value={value} onChange={(e) => { setValue(e.target.value); setError(false); }} aria-invalid={error} />
+          <Button type="submit" disabled={saving || value.trim() === saved}>{tr("Save email", "حفظ البريد")}</Button>
+        </div>
+        {error && <p role="alert" className="mt-2 text-sm text-destructive">{tr("Type one email address, for example name@example.com.", "اكتب عنوان بريد واحدًا، مثل name@example.com.")}</p>}
+        <p className="mt-2 text-xs text-muted-foreground">{tr("Leave it empty if you do not want alert emails.", "اتركه فارغًا إن كنت لا تريد رسائل تنبيه.")}</p>
+      </form>
+      {!ADMIN_EMAIL_READY && (
+        <p role="status" className="mt-4 rounded-md bg-accent p-3 text-sm">{tr("No emails are being sent yet: your own email domain has to be set up first. Phone and dashboard alerts are not affected.", "لا تُرسل أي رسائل بعد: يجب إعداد نطاق البريد الخاص بك أولًا. تنبيهات الهاتف ولوحة التحكم لا تتأثر.")}</p>
+      )}
+    </Panel>
+  );
+}
+
 function ChannelLine({ on, onChange, label, note }: { on: boolean; onChange?: (v: boolean) => void; label: string; note: string }) {
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 py-3">
@@ -270,7 +313,8 @@ function TestPanel() {
       const text = result.ok
         ? channel === "in_app" ? tr("Sent. It appears in the bell and the history within a moment.", "تم الإرسال. يظهر في الجرس والسجل خلال لحظات.")
           : channel === "push" ? tr("Sent to your device. If nothing appears, check that your computer or phone allows notifications from the browser.", "أُرسل إلى جهازك. إن لم يظهر شيء فتأكد أن جهازك يسمح بإشعارات المتصفح.")
-          : tr("Sent to the project owner's email.", "أُرسل إلى بريد مالك المشروع.")
+          : tr("Sent to your notification email.", "أُرسل إلى بريد الإشعارات.")
+        : result.detail === "NO_DOMAIN" ? tr("Not sent: your own email domain has to be set up first.", "لم يُرسل: يجب إعداد نطاق البريد الخاص بك أولًا.")
         : result.detail === "NO_DEVICE" ? tr("No device is turned on for your account. Press “Enable Phone Notifications” first.", "لا يوجد جهاز مفعّل لحسابك. اضغط «تفعيل إشعارات الهاتف» أولًا.")
         : `${tr("Not sent:", "لم يُرسل:")} ${result.detail}`;
       setResults((r) => ({ ...r, [channel]: { ok: result.ok, text } }));

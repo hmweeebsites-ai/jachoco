@@ -17,16 +17,18 @@ export type NotificationSettings = {
   sound: { enabled: boolean; volume: number };
   /** Language of the emails sent to the admin. */
   language: string;
+  /** Where the shop's alert emails go, set by the owner. Empty means no alert emails. Never a customer's address. */
+  email_to: string;
 };
 
 const allOn: Record<AdminEvent, boolean> = { new_order: true, paid: true, status_change: true, cancelled: true, low_stock: true, out_of_stock: true };
 
-/** The same defaults the database starts with. */
+/** Used for anything the saved settings do not have yet. */
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   admin: {
     in_app: { enabled: true, events: { ...allOn } },
     push: { enabled: true, events: { ...allOn, status_change: false } },
-    email: { enabled: true, events: { ...allOn, status_change: false, cancelled: false } },
+    email: { enabled: true, events: { ...allOn, status_change: false } },
   },
   customer: {
     push: { enabled: true },
@@ -36,12 +38,22 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   },
   sound: { enabled: true, volume: 0.7 },
   language: "en",
+  email_to: "ja.chocolicious@icloud.com",
 };
 
 export function resolveNotificationSettings(data: unknown): NotificationSettings {
   const s = mergeDefaults(DEFAULT_NOTIFICATION_SETTINGS, data);
   return { ...s, language: s.language === "ar" ? "ar" : "en", sound: { ...s.sound, volume: Math.min(1, Math.max(0, s.sound.volume)) } };
 }
+
+/** The one address alert emails may be sent to, or null when the value is empty or not a single email address. */
+export function adminEmailRecipient(value: string): string | null {
+  const v = value.trim();
+  return v.length <= 254 && /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(v) ? v : null;
+}
+
+/** Email to the shop's own address needs the shop's email domain, which is not set up yet. */
+export const ADMIN_EMAIL_READY = false;
 
 /** Customer email needs a sender domain and WhatsApp needs a connected WhatsApp Business account; neither is set up yet. */
 export const CUSTOMER_EMAIL_READY = false;

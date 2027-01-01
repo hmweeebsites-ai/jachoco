@@ -10,7 +10,7 @@ import {
 } from "@/lib/admin-notifications";
 import { flushNotifications, testNotification } from "@/lib/notify.functions";
 import {
-  ADMIN_CHANNELS, ADMIN_EMAIL_READY, ADMIN_EVENTS, CUSTOMER_EMAIL_READY, CUSTOMER_EVENTS, WHATSAPP_READY, adminEmailRecipient, adminText, customerText,
+  ADMIN_CHANNELS, ADMIN_EVENTS, CUSTOMER_EVENTS, WHATSAPP_READY, adminEmailRecipient, adminText, customerText,
   type AdminChannel, type AdminEvent, type CustomerEvent, type NotificationSettings,
 } from "@/lib/notify";
 import { playChime } from "@/lib/sound";
@@ -239,8 +239,8 @@ function Settings() {
             label={tr("Browser push", "إشعارات المتصفح")} note={tr("Customers can press “Notify me” on their order page to get updates on that device.", "يمكن للعميل الضغط على «أبلغني» في صفحة طلبه لتصله التحديثات على ذلك الجهاز.")}
           />
           <ChannelLine
-            on={CUSTOMER_EMAIL_READY && s.customer.email.enabled} {...(CUSTOMER_EMAIL_READY ? { onChange: (v: boolean) => update({ ...s, customer: { ...s.customer, email: { enabled: v } } }) } : {})}
-            label={tr("Email", "البريد الإلكتروني")} note={CUSTOMER_EMAIL_READY ? tr("Sent to the email the customer typed at checkout.", "يُرسل إلى البريد الذي كتبه العميل عند الطلب.") : tr("Not available yet: emails to customers need your own email domain to be set up first. Nothing is sent until then.", "غير متاح بعد: رسائل العملاء تتطلب إعداد نطاق بريد خاص بك أولًا. لا يُرسل شيء قبل ذلك.")}
+            on={s.customer.email.enabled} onChange={(v) => update({ ...s, customer: { ...s.customer, email: { enabled: v } } })}
+            label={tr("Email", "البريد الإلكتروني")} note={tr("Sent only to customers who typed an email at checkout. Their replies come to your notification email.", "يُرسل فقط إلى العملاء الذين كتبوا بريدهم عند الطلب، وتصل ردودهم إلى بريد الإشعارات.")}
           />
           <ChannelLine
             on={WHATSAPP_READY && s.customer.whatsapp.enabled}
@@ -287,9 +287,6 @@ function AlertEmail({ saved, saving, onSave }: { saved: string; saving: boolean;
         {error && <p role="alert" className="mt-2 text-sm text-destructive">{tr("Type one email address, for example name@example.com.", "اكتب عنوان بريد واحدًا، مثل name@example.com.")}</p>}
         <p className="mt-2 text-xs text-muted-foreground">{tr("Leave it empty if you do not want alert emails.", "اتركه فارغًا إن كنت لا تريد رسائل تنبيه.")}</p>
       </form>
-      {!ADMIN_EMAIL_READY && (
-        <p role="status" className="mt-4 rounded-md bg-accent p-3 text-sm">{tr("No emails are being sent yet: your own email domain has to be set up first. Phone and dashboard alerts are not affected.", "لا تُرسل أي رسائل بعد: يجب إعداد نطاق البريد الخاص بك أولًا. تنبيهات الهاتف ولوحة التحكم لا تتأثر.")}</p>
-      )}
     </Panel>
   );
 }
@@ -313,8 +310,8 @@ function TestPanel() {
       const text = result.ok
         ? channel === "in_app" ? tr("Sent. It appears in the bell and the history within a moment.", "تم الإرسال. يظهر في الجرس والسجل خلال لحظات.")
           : channel === "push" ? tr("Sent to your device. If nothing appears, check that your computer or phone allows notifications from the browser.", "أُرسل إلى جهازك. إن لم يظهر شيء فتأكد أن جهازك يسمح بإشعارات المتصفح.")
-          : tr("Sent to your notification email.", "أُرسل إلى بريد الإشعارات.")
-        : result.detail === "NO_DOMAIN" ? tr("Not sent: your own email domain has to be set up first.", "لم يُرسل: يجب إعداد نطاق البريد الخاص بك أولًا.")
+          : tr("Sent to your notification email. Check the inbox and the junk folder.", "أُرسل إلى بريد الإشعارات. تحقق من صندوق الوارد والبريد غير المرغوب.")
+        : result.detail === "NO_EMAIL" ? tr("Not sent: type a notification email above and save it first.", "لم يُرسل: اكتب بريد الإشعارات أعلاه واحفظه أولًا.")
         : result.detail === "NO_DEVICE" ? tr("No device is turned on for your account. Press “Enable Phone Notifications” first.", "لا يوجد جهاز مفعّل لحسابك. اضغط «تفعيل إشعارات الهاتف» أولًا.")
         : `${tr("Not sent:", "لم يُرسل:")} ${result.detail}`;
       setResults((r) => ({ ...r, [channel]: { ok: result.ok, text } }));

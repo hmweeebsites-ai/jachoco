@@ -1,8 +1,12 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
+import { EmailAPIError } from "@lovable.dev/email-js";
 import { p256 } from "@noble/curves/nist.js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Tables } from "@/integrations/supabase/types";
-import { adminAlertPath, adminPushText, adminText, customerText, isOwnerDevice, isPushEndpoint, retryDelayMinutes, type NotificationData } from "./notify";
+import { sendTemplateEmail } from "./email-templates/send-email";
+import { money } from "./format";
+import { adminAlertPath, adminEmailRecipient, adminPushText, adminText, customerText, isOwnerDevice, isPushEndpoint, resolveNotificationSettings, retryDelayMinutes, type NotificationData } from "./notify";
+import { PRODUCTION_URL } from "./ziina";
 
 const SITE_URL = "https://jachoco.lovable.app";
 type Delivery = Tables<"notification_deliveries">;
@@ -59,18 +63,44 @@ async function pushOnce(sub: Sub, message: PushMessage, vapid: Vapid): Promise<O
   }
 }
 
-/**
- * Shop alert emails never go to the Lovable project owner. Sending to the address in the notification settings
- * needs the shop's own email domain, so until that is set up no alert email leaves.
- */
-const EMAIL_WAITING = "Your email domain is not set up yet, so this email was not sent";
-
 function lang(value: string): "en" | "ar" {
   return value === "ar" ? "ar" : "en";
 }
 
+/** Who alert emails go to: the shop's address from the settings, and each order's own customer. Kept apart. */
+type Addresses = { shop: string | null; customers: Map<string, string> };
+
+/** Null when the addresses could not be read: the emails then wait. */
+async function emailAddresses(orderIds: string[]): Promise<Addresses | null> {
+  const settings = await supabaseAdmin.from("notification_settings").select("data").eq("id", 1).maybeSingle();
+  if (settings.error) return null;
+  const customers = new Map<string, string>();
+  if (orderIds.length > 0) {
+    const orders = await supabaseAdmin.from("orders").select("id, customer_email").in("id", orderIds);
+    if (orders.error) return null;
+    for (const o of orders.data) {
+      const email = adminEmailRecipient(o.customer_email ?? "");
+      if (email) customers.set(o.id, email);
+    }
+  }
+  return { shop: adminEmailRecipient(resolveNotificationSettings(settings.data?.data).email_to), customers };
+}
+
+async function sendEmail(template: "store-alert" | "order-update", to: string, templateData: Record<string, unknown>, key: string, replyTo?: string | null): Promise<Outcome> {
+  try {
+    const result = await sendTemplateEmail(template, to, { templateData, idempotencyKey: key, ...(replyTo ? { replyTo } : {}) });
+    if (result.sent) return { status: "sent" };
+    return { status: "skipped", error: "This address does not accept these emails (unsubscribed or bounced)" };
+  } catch (e) {
+    const error = (e instanceof Error ? e.message : "Email request failed").slice(0, 300);
+    // A refusal of this email is final; a busy service or a domain that is not ready is tried again.
+    const final = e instanceof EmailAPIError && !e.retryable && e.code !== "domain_not_verified" && e.code !== "emails_disabled";
+    return { status: final ? "failed" : "retry", error };
+  }
+}
+
 /** adminIds is null when the list of admins could not be read: admin alerts then wait rather than go unchecked. */
-async function deliver(row: Delivery, subs: Map<string, Sub>, vapid: Vapid | null, adminIds: Set<string> | null): Promise<Outcome> {
+async function deliver(row: Delivery, subs: Map<string, Sub>, vapid: Vapid | null, adminIds: Set<string> | null, addresses: Addresses | null): Promise<Outcome> {
   const data = row.payload as NotificationData;
   const forAdmin = row.audience === "admin";
   const text = forAdmin ? adminText(row.kind, data, lang(row.lang)) : customerText(row.kind, data, lang(row.lang));
@@ -87,8 +117,24 @@ async function deliver(row: Delivery, subs: Map<string, Sub>, vapid: Vapid | nul
     }
     return sendPush(sub, { ...text, url: `/order/${data.token ?? ""}`, tag: row.dedupe_key, lang: row.lang }, vapid);
   }
-  if (row.channel === "email_admin") return { status: "skipped", error: EMAIL_WAITING };
-  // Customer email and WhatsApp are not connected yet: nothing is sent and nothing is pretended.
+  if (row.channel === "email_admin" || row.channel === "email_customer") {
+    if (!addresses) return { status: "retry", error: "The email addresses could not be read" };
+    const customer = row.order_id ? addresses.customers.get(row.order_id) : undefined;
+    if (row.channel === "email_admin") {
+      if (!addresses.shop) return { status: "skipped", error: "No notification email is set" };
+      // Replying to an order alert writes to that order's customer.
+      return sendEmail("store-alert", addresses.shop, { lang: lang(row.lang), title: text.title, detail: text.body, url: `${PRODUCTION_URL}${adminAlertPath(row.order_id)}` }, `notification-${row.id}`, customer);
+    }
+    if (!customer) return { status: "skipped", error: "The customer did not give an email address" };
+    return sendEmail(
+      "order-update",
+      customer,
+      { lang: lang(row.lang), title: text.title, line: text.body, total: typeof data.total === "number" ? money(data.total, lang(row.lang)) : "", url: data.token ? `${PRODUCTION_URL}/order/${data.token}` : undefined },
+      `notification-${row.id}`,
+      addresses.shop,
+    );
+  }
+  // WhatsApp is not connected: nothing is sent and nothing is pretended.
   return { status: "skipped", error: "This channel is not set up yet" };
 }
 
@@ -137,10 +183,12 @@ export async function dispatchNotifications(limit = 30): Promise<DispatchResult>
       return null;
     });
   }
+  const mail = rows.filter((r) => r.channel === "email_admin" || r.channel === "email_customer");
+  const addresses = mail.length > 0 ? await emailAddresses([...new Set(mail.map((r) => r.order_id).filter((id): id is string => !!id))]) : null;
   // At most five requests at a time: the server allows six in flight per call.
   for (let i = 0; i < rows.length; i += 5) {
     const chunk = rows.slice(i, i + 5);
-    const outcomes = await Promise.all(chunk.map((row) => deliver(row, subs, vapid, adminIds).catch((e: unknown): Outcome => ({ status: "retry", error: e instanceof Error ? e.message : "Send failed" }))));
+    const outcomes = await Promise.all(chunk.map((row) => deliver(row, subs, vapid, adminIds, addresses).catch((e: unknown): Outcome => ({ status: "retry", error: e instanceof Error ? e.message : "Send failed" }))));
     await Promise.all(chunk.map((row, n) => record(row, outcomes[n] ?? { status: "retry", error: "No result" })));
     for (const o of outcomes) {
       if (o.status === "sent") result.sent += 1;
@@ -199,7 +247,13 @@ export async function sendTest(channel: "in_app" | "push" | "email", userId: str
     const { error } = await supabaseAdmin.from("notifications").insert({ kind: "test", dedupe_key: `test:${id}`, data: {} });
     return { ok: !error, detail: error ? error.message : "" };
   }
-  if (channel === "email") return { ok: false, detail: "NO_DOMAIN" };
+  if (channel === "email") {
+    const addresses = await emailAddresses([]);
+    if (!addresses?.shop) return { ok: false, detail: "NO_EMAIL" };
+    const text = adminText("test", {}, language);
+    const out = await sendEmail("store-alert", addresses.shop, { lang: language, title: text.title, detail: text.body, url: `${PRODUCTION_URL}/admin/notifications` }, `notification-test-${id}`);
+    return { ok: out.status === "sent", detail: "error" in out ? out.error : "" };
+  }
   const { data: subs } = await supabaseAdmin.from("push_subscriptions").select(SUB_COLUMNS).eq("audience", "admin").eq("user_id", userId).limit(10);
   if (!subs || subs.length === 0) return { ok: false, detail: "NO_DEVICE" };
   const vapid = await vapidKeys();

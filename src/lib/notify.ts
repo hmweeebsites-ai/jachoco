@@ -52,11 +52,7 @@ export function adminEmailRecipient(value: string): string | null {
   return v.length <= 254 && /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(v) ? v : null;
 }
 
-/** Email to the shop's own address needs the shop's email domain, which is not set up yet. */
-export const ADMIN_EMAIL_READY = false;
-
-/** Customer email needs a sender domain and WhatsApp needs a connected WhatsApp Business account; neither is set up yet. */
-export const CUSTOMER_EMAIL_READY = false;
+/** WhatsApp needs a connected WhatsApp Business account, which is not set up yet. */
 export const WHATSAPP_READY = false;
 
 export type NotificationData = {

@@ -37,7 +37,7 @@ describe("notification content", () => {
 });
 
 describe("notification settings", () => {
-  it("keeps customer email and WhatsApp off until they are set up, whatever is missing from saved data", () => {
+  it("keeps customer email off until the owner switches it on, and WhatsApp off, whatever is missing from saved data", () => {
     const s = resolveNotificationSettings({ admin: { push: { enabled: false } }, sound: { volume: 7 } });
     expect(s.admin.push.enabled).toBe(false);
     expect(s.admin.in_app.events.new_order).toBe(true);

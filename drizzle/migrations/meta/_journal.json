@@ -85,6 +85,20 @@
       "when": 1798820093071,
       "tag": "0011_visitors_read_shop_pictures",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798820392846,
+      "tag": "0012_shop_pictures_download_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798820408134,
+      "tag": "0013_shop_pictures_open_by_address",
+      "breakpoints": true
     }
   ]
 }

@@ -16,6 +16,8 @@ const CLOUD_STAND_INS = `
   create table storage.buckets (id text primary key, name text, public boolean);
   create table storage.objects (id serial, bucket_id text, name text);
   alter table storage.objects enable row level security;
+  create function storage.operation() returns text language sql as $$ select current_setting('storage.operation', true) $$;
+  create function storage.allow_only_operation(text) returns boolean language sql as $$ select storage.operation() = 'storage.' || $1 $$;
   create schema net;
   create table net.sent (url text, headers jsonb);
   create function net.http_post(url text, body jsonb, headers jsonb) returns bigint language sql as $$ insert into net.sent values (url, headers); select 1::bigint $$;
